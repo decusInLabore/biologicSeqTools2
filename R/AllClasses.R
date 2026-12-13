@@ -1,43 +1,67 @@
 ## Defining the class bioLOGIC                                               ##
 
 
-#' @title bioLOGIC
+#' The bioLOGIC data storage class
 #'
-#' @description This function defines the bioLOGIC data storage object
-#' @param clusterSigEnrichmentList A list to store cluster signature enrichments
-#' @param documentationParams A list to store documentation parameters
-#' @param sampleDetailList A list to store sample details
-#' @param dbDetailList A list to store database login details
-#' @param projectDetailList A list to store project details
-#' @param scDetailList A list to store single-cell sample details
-#' @param referenceTableList A list to store reference tables
-#' @param dfGeneAnnotation A data.frame to store gene annotation information
-#' @param dfPCA A data.frame to store PCA results
-#' @param dfPCAgenes A data.frame to store PCA genes
-#' @param PCApercentVar A numeric vector to store PCA variation per dimension
-#' @param dfTPM A data.frame to store the TPM table
-#' @param dfFPKM A data.frame to store the TPM table
-#' @param RSEMcountMatrix A RSEM count matrix. Matrix.
-#' @param dfDesign A design data.frame. Should mimimally contain the columns sample.id, sample.group and dataseries. The ideal sample.id format is dataseries_sampleGroup_replicate. Example: WT_Treated0h_Rep1
-#' @param dfSummary A slot for the summary data.frame
-#' @param databaseTable Slot for a database table data.frame
-#' @param reportVec A character vector containing information for the report
-#' @param scriptVec A character vector containing details on used scripts
-#' @param GSEAtableList A list to store GSEA result tables
-#' @param documentationVector A character vector containing details for the documentation
-#' @param categoryViewTableList A list storing categoryView tables
-#' @param plotCollection A list to store plots
-#' @param ObjDds A slot to store a DESeq2 dds object
-#' @param DESeqNormReadCountsTable A data.frame for Normalised DEseq2 readcounts
-#' @param DEseq2contrastTable A data.frame to store the DESeq2 contrast result table
-#' @param DEseq2LRTtable A data.frame to store the DESeq2 LRT result table.
-#' @param enrichmentList A list for enrichment results
-#' @param dataTableList A list to store result tables
+#' @description
+#' S4 class that holds all data, parameters and results of a Crick BABS
+#' RNA-seq project (by convention the object is called `Obio`). It is created
+#' in Part A setup, filled by the Part B analysis functions (DESeq2, PCA,
+#' enrichment) and read by the Part C database upload and report scripts.
+#'
+#' @slot clusterSigEnrichmentList list. Cluster signature enrichment results.
+#' @slot documentationParams list. Parameters for the documentation/report.
+#' @slot sampleDetailList list. Sample details.
+#' @slot dbDetailList list. Database login and table details.
+#' @slot projectDetailList list. Project details.
+#' @slot scDetailList list. Single-cell sample details.
+#' @slot referenceTableList list. Reference tables.
+#' @slot parameterList list. Analysis parameters, e.g. `batchMode`,
+#'   `parallelProcessing`, `primaryAlignmentGeneID`, `geneIDcolumn`,
+#'   `reportTableDir`, `DESeq2ToBeNormalized`, `DEseq2betaPrior`.
+#' @slot dfGeneAnnotation data.frame. Gene annotation (one row per gene).
+#' @slot dfPCA data.frame. PCA sample coordinates (see [doPCA()]).
+#' @slot dfPCAgenes data.frame. Per-gene PCA loading statistics.
+#' @slot PCApercentVar numeric. Fraction of variance per principal component.
+#' @slot dfTPM data.frame. TPM table.
+#' @slot dfFPKM data.frame. FPKM table.
+#' @slot RSEMcountMatrix matrix. Raw count matrix, genes in rows, samples
+#'   (named by `sample.id`) in columns.
+#' @slot dfDesign data.frame. Sample design; minimally `sample.id`,
+#'   `sample.group` and `dataseries`. Recommended `sample.id` format:
+#'   dataseries_sampleGroup_replicate, e.g. WT_Treated0h_Rep1. May contain
+#'   `replicate`, `comp_` and `LRT_` columns.
+#' @slot dfModel data.frame. DESeq2 model definitions, one row per test
+#'   (columns such as `test`, `model`, `reducedModel`, `comparisonID`,
+#'   `comparison`, `normalizeAllSamplesTogether`, `betaPrior`); used by
+#'   [DGEanalysis()] and [LRTanalysis()].
+#' @slot dfSummary data.frame. Summary table.
+#' @slot databaseTable data.frame. Table prepared for database upload.
+#' @slot reportVec character. Text for the report.
+#' @slot scriptVec character. Details on scripts used.
+#' @slot documentationVector character. Text for the documentation.
+#' @slot GSEAtableList list. GSEA result tables.
+#' @slot categoryViewTableList list. categoryView tables.
+#' @slot plotCollection list. Plots (mostly ggplot objects).
+#' @slot ObjDds DESeqDataSet. Fitted project-wide DESeq2 object (see
+#'   [createDdsObject()]).
+#' @slot DESeqNormReadCountsTable data.frame. DESeq2-normalised read counts.
+#' @slot DEseq2contrastTable data.frame. DESeq2 Wald contrast results.
+#' @slot DEseq2LRTtable data.frame. DESeq2 likelihood ratio test results.
+#' @slot enrichmentList list. Enrichment results.
+#' @slot dataTableList list. Further result tables (e.g. `dfRowVar`).
+#' @section Side effects:
+#'   None. Defining the class registers it in the package namespace.
+#' @examples
+#' \dontrun{
+#' Obio <- new("bioLOGIC", parameterList = list(batchMode = FALSE))
+#' slotNames(Obio)
+#' }
+#' @seealso [add2vec()], [createDdsObject()], [DGEanalysis()]
+#' @family bioLOGIC object functions
 #' @export
 #' @import DESeq2
 #' @import methods
-
-
 setClass(
     "bioLOGIC",
     representation(
@@ -81,15 +105,37 @@ setClass(
 
 ###############################################################################
 ## Add to script vector                                                      ##
-#' @title A method
+#' Append values to a vector slot of a bioLOGIC object
 #'
-#' @description Method description
-#' @param obj A bioLOGIC data object
-#' @param slot_name character vector slot (e.g. reportVec, scriptVec or documentationVector) to which an element is to be added
-#' @param value Element or string to be added to the above vector in the bioLOGIC object
+#' @description
+#' Appends one or more elements to a vector slot such as `reportVec`,
+#' `scriptVec` or `documentationVector`. Used throughout the workflow to
+#' collect report and documentation text.
+#'
+#' @param obj A `bioLOGIC` object.
+#' @param slot_name Character, name of the slot to extend (e.g.
+#'   `"reportVec"`, `"scriptVec"` or `"documentationVector"`).
+#' @param value Element(s) to append; combined with the current slot content
+#'   by `c()`.
+#' @return The `bioLOGIC` object with `slot(obj, slot_name)` replaced by
+#'   `c(slot(obj, slot_name), value)`.
+#' @details
+#' * Implemented as `slot<-`(obj, slot_name, value = c(old, value)); the
+#'   class of the result must be valid for the slot, otherwise an error is
+#'   raised.
+#' @section Side effects:
+#'   None.
+#' @examples
+#' \dontrun{
+#' Obio <- add2vec(
+#'     obj = Obio,
+#'     slot_name = "documentationVector",
+#'     value = "DESeq2 analysis performed."
+#' )
+#' }
+#' @seealso [createDdsObject()]
+#' @family bioLOGIC object functions
 #' @export
-
-
 setGeneric(
     name = "add2vec",
     def = function(obj, slot_name, value) {

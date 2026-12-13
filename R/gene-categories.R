@@ -5,14 +5,53 @@
 # (9A) create.GSEA.rnk.files                                                  #
 ###############################################################################
 # Create rnk files for all logFC comparisons
-#' @title A method
+#' Write GSEA pre-ranked (.rnk) files for all contrasts
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' For every column of a result table whose name matches `GSEA.colum.type`
+#' (e.g. the DESeq2 `stat` columns), writes a two-column `.rnk` file (gene
+#' symbol, ranking value) for GSEA Preranked. Part B (analysis) of the bulk
+#' RNA-seq workflow, before running GSEA on the HPC.
+#'
+#' @param localWorkDir Character. Project work directory (ending in `/`); used
+#'   only to build the default `GSEADir`.
+#' @param df.dataTable Data frame with a gene-symbol column and one or more
+#'   ranking columns.
+#' @param GSEA.colum.type Character, default `"stat"`. Regular expression that
+#'   selects the ranking columns; also the column name in the output files.
+#' @param gene.symbol.column.name Character, default `"hgnc_symbol"`. Gene
+#'   symbol column.
+#' @param medianCollapse Logical, default `TRUE`. Not used: duplicated symbols
+#'   are always median-collapsed.
+#' @param GSEADir Character or `NULL` (default). Output directory (ending in
+#'   `/`); `NULL` means `<localWorkDir>GSEA/`.
+#' @return Invisibly, the character string
+#'   `"GSEA .rnk for all contrasts were created in <GSEADir>"` (the value of the
+#'   final `print()`). The useful output is the files written.
+#' @details
+#' For each selected column:
+#' * keep unique (symbol, value) pairs, sort ascending, drop `NA` and empty
+#'   symbols/values, coerce values to numeric;
+#' * replace the value of duplicated symbols by their median and de-duplicate.
+#' @section Side effects:
+#'   Creates `GSEADir` if missing and writes `<GSEADir><column name>.rnk`
+#'   (tab-delimited, header, unquoted, carriage-return `\r` line endings).
+#'   Prints a message.
+#' @note Errors if no column matches `GSEA.colum.type`. The pattern also
+#'   matches substrings (e.g. `stat` matches `status`).
+#' @examples
+#' \dontrun{
+#' create.gsea.rnk.files(
+#'     localWorkDir = Obio@parameterList$localWorkDir,
+#'     df.dataTable = Obio@databaseTable,
+#'     GSEA.colum.type = "_stat_",
+#'     gene.symbol.column.name = Obio@parameterList$geneIDcolumn,
+#'     GSEADir = paste0(Obio@parameterList$localWorkDir, "GSEA/")
+#' )
+#' }
+#' @seealso [create.GSEA.table()], [create.gmt.file.from.ref.data.table()]
+#' @family gene category functions
 #' @export
-#'
-#'
 create.gsea.rnk.files <- function(
   localWorkDir,
   df.dataTable,
@@ -37,6 +76,7 @@ create.gsea.rnk.files <- function(
     ## Create rnk files ##
     stat.samples <- names(df.dataTable)[grep(GSEA.colum.type, names(df.dataTable))]
 
+    ## One .rnk file per matching column; errors if no column matches.
     for (i in 1:length(stat.samples)) {
         df.rnk <- unique(df.dataTable[, c(gene.symbol.column.name, stat.samples[i])])
         df.rnk <- df.rnk[order(df.rnk[, stat.samples[i]]), ]
@@ -44,6 +84,7 @@ create.gsea.rnk.files <- function(
         df.rnk <- na.omit(df.rnk)
         stat.col.name <-
             names(df.rnk)[grep(GSEA.colum.type, names(df.rnk))]
+        ## Drop empty values and empty gene symbols.
         df.rnk <- df.rnk[df.rnk[, stat.col.name] != "", ]
         df.rnk <- df.rnk[df.rnk[, gene.symbol.column.name] != "", ]
         df.rnk[, GSEA.colum.type] <- as.numeric(df.rnk[, GSEA.colum.type])
@@ -59,6 +100,7 @@ create.gsea.rnk.files <- function(
             ]
         )
 
+        ## Always median-collapses (the medianCollapse argument is not checked).
         if (length(duplicatedIds) > 0) {
             for (j in 1:length(duplicatedIds)) {
                 value <- median(df.rnk[df.rnk[, gene.symbol.column.name] == duplicatedIds[j], stat.col.name])
@@ -73,6 +115,7 @@ create.gsea.rnk.files <- function(
             df.rnk, paste(GSEADir, stat.samples[i], ".rnk", sep = ""),
             row.names = FALSE,
             sep = "\t",
+            ## Carriage-return line endings, as expected by the GSEA desktop workflow.
             eol = "\r",
             quote = F
         )
@@ -98,18 +141,43 @@ create.gsea.rnk.files <- function(
 ################################################################################
 # (27) db.cat2gmt()                                                            #
 ################################################################################
-#' @title A method
+#' Convert a reference-category table to GMT layout
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Converts a category table as stored in the `reference_categories_db_new`
+#' database (one row per category, genes as a `;`-separated string) into a
+#' rectangular data frame in GMT layout. Used to prepare gene-set files for GSEA
+#' (Part B, analysis).
+#'
+#' @param df.cat Data frame with columns `cat_id`, `cat_name`, `comments_1` and
+#'   the gene column named by `gene.id.column`.
+#' @param gene.id.column Character, default `"hgnc_symbol"`. Column holding the
+#'   `;`-separated gene symbols.
+#' @return A data frame (character columns `V1`, `V2`, ...), one row per
+#'   category with at least one gene: `V1` = `cat_name`, `V2` = `comments_1`,
+#'   then the genes, right-padded with `""` to the length of the largest
+#'   category. Row names are the `cat_id`s.
+#' @details
+#' * Empty gene entries are dropped; categories with no genes are removed.
+#' * Gene lists and the name/comment columns are combined by position, so
+#'   `df.cat` must not contain duplicated `cat_id`s.
+#' @section Side effects:
+#'   None.
+#' @examples
+#' \dontrun{
+#' df.cat <- import.db.table.from.db(dbtable = "mysigdb_h_hallmarks", password = db.pwd)
+#' df.gmt <- dbcat2gmt(df.cat, gene.id.column = "hgnc_symbol")
+#' write.table(df.gmt, "hallmarks.gmt", sep = "\t", col.names = FALSE,
+#'     row.names = FALSE, quote = FALSE)
+#' }
+#' @seealso [create.gmt.file.from.ref.data.table()], [import.db.table.from.db()]
+#' @family gene category functions
 #' @export
-#'
-#'
 dbcat2gmt <- function(
   df.cat, # As downloaded from reference_categories_db_new database
   gene.id.column = "hgnc_symbol"
 ) {
+    ## One list element per category: vector of genes split from the ';' string.
     cat.list <- sapply(df.cat[, gene.id.column], function(x) list(x))
     names(cat.list) <- as.vector(df.cat[, "cat_id"])
     cat.list <- lapply(cat.list, function(x) unlist(strsplit(x, ";")))
@@ -128,6 +196,7 @@ dbcat2gmt <- function(
 
     # cat.list <- purrr::map2(cat.list, l2,c)
     # cat.list <- rep("", length(cat.list))
+    ## Pad every gene vector with "" so all rows have equal length.
     for (k in 1:length(cat.list)) {
         cat.list[[k]] <- c(cat.list[[k]], l2[[k]])
     }
@@ -145,6 +214,7 @@ dbcat2gmt <- function(
     }
 
     # cat.list <- purrr::map2(laddCols, cat.list, c)
+    ## Prepend cat_name and comments_1 (positional match to cat.list).
     for (k in 1:length(cat.list)) {
         cat.list[[k]] <- c(laddCols[[k]], cat.list[[k]])
     }
@@ -161,14 +231,44 @@ dbcat2gmt <- function(
 ################################################################################
 # (12) create.gmt.file.from.ref.data.table()                                   #
 ################################################################################
-#' @title A method
+#' Download reference-category tables and convert them to GMT layout
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Downloads one or more category tables from the reference-category MySQL
+#' database, stacks them and converts them with [dbcat2gmt()]. Used to make GMT
+#' files for GSEA in Part B (analysis).
+#'
+#' @param host Character, default `"www.biologic-db.org"`. MySQL host.
+#' @param port Numeric, default `6008`. MySQL port.
+#' @param dbname Character, default `"reference_categories_db_new"`. Database.
+#' @param dataTable Character vector, default `"st_lab_categories"`. Table(s) to
+#'   download; all must have the same columns.
+#' @param pwd Character. MySQL password. The default is a credential hardcoded
+#'   in the package source; always supply your own.
+#' @param user Character, default `"boeings"`. MySQL user.
+#' @param gene.id.column Character, default `"hgnc_symbol"`. Passed to
+#'   [dbcat2gmt()].
+#' @return A data frame in GMT layout as returned by [dbcat2gmt()].
+#' @details
+#' * Runs `SELECT DISTINCT * FROM <table>` per table and `rbind()`s the results.
+#' * The error handler of the `tryCatch()` takes no argument, so a query error
+#'   is not caught as intended.
+#' @section Side effects:
+#'   Opens and closes one MySQL connection per table (read-only queries).
+#'   Attaches RMySQL with `library()`.
+#' @examples
+#' \dontrun{
+#' df.gmt <- create.gmt.file.from.ref.data.table(
+#'     dbname = "reference_categories_db_new",
+#'     dataTable = c("mysigdb_h_hallmarks", "ag_lab_categories"),
+#'     pwd = db.pwd,
+#'     user = db.user,
+#'     gene.id.column = "hgnc_symbol"
+#' )
+#' }
+#' @seealso [dbcat2gmt()], [create.gsea.rnk.files()]
+#' @family gene category functions
 #' @export
-#'
-#'
 create.gmt.file.from.ref.data.table <- function(
   host = "www.biologic-db.org",
   port = 6008,
@@ -198,6 +298,7 @@ create.gmt.file.from.ref.data.table <- function(
                     paste("SELECT DISTINCT * FROM ", dataTable[i], sep = "")
                 )
             },
+            ## NOTE: handler takes no argument, so it errors itself when called.
             error = function() {
                 message("Database error")
                 df.temp <- NA
@@ -209,6 +310,7 @@ create.gmt.file.from.ref.data.table <- function(
         if (i == 1) {
             df.res <- df.temp
         } else {
+            ## Stack all downloaded tables.
             df.res <- rbind(df.res, df.temp)
         }
     }
@@ -283,14 +385,81 @@ create.gmt.file.from.ref.data.table <- function(
 # sbatch --time=12:00:00 --wrap "java -Xmx7000m -cp /camp/stp/babs/working/boeings/Projects/software/gsea-3.0.jar xtools.gsea.GseaPreranked -gmx /camp/stp/babs/working/boeings/Projects/reference_data/GSEA.gmt.files/20160508.rna.seq.txn.analysis.gmt -rnk /camp/stp/babs/working/boeings/Projects/126_SL_MP_RNA_seq_macrophage_stimulation_timecourse/workdir/GSEA/contrast_1_logFC_IFNARLA_vs_WTLA30.rnk -rpt_label contrast_1_rnaSeqTxnTest -out /camp/stp/babs/working/boeings/Projects/126_SL_MP_RNA_seq_macrophage_stimulation_timecourse/workdir/GSEA -collapse false -mode Max_probe -norm meandiv -nperm 1000 -scoring_scheme classic -include_only_symbols true -make_sets true -plot_top_x 100 -rnd_seed timestamp -set_max 2500 -set_min 10 -zip_report false -gui false" --job-name='job' -c 1 --mem-per-cpu=7000 -o gsea.slurm >> commands.txt
 
 ## end of working
-#' @title A method
+#' Collate GSEA results, upload them and create website parameters
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Collates GSEA Preranked report tables from a GSEA output directory, keeps
+#' categories with FDR <= 0.05, annotates them with reference-category metadata
+#' from the database, writes shell scripts to collect the enrichment plots,
+#' uploads the table to the `enriched_categories` database and returns the PHP
+#' parameter lines for the project website. Part B/C (analysis, database upload)
+#' of the bulk RNA-seq workflow.
+#'
+#' @param GSEADir Character. Directory containing the GSEA result folders (names
+#'   containing `Gsea`; the first 10 characters identify the contrast).
+#' @param logFC.column.name Character, default `"logFC"`. Regular expression for
+#'   the logFC columns of `df.dataTable`; characters 18-50 of their names are
+#'   used as contrast labels in the `padj_` / `NES_` column names.
+#' @param host Character, default `"www.biologic-db.org"`. MySQL host.
+#' @param refdbname Character, default `"reference_categories_db_new"`.
+#'   Database holding the reference category tables.
+#' @param refDBTableName Character. Name of the table created in the
+#'   `enriched_categories` database. Default
+#'   `paste0(project.code, "_VTL_ES_enriched_categories_table")`.
+#' @param db.user Character. MySQL user. The default `db.user` refers to itself
+#'   and errors unless the argument is supplied.
+#' @param db.password Character. Not used; the body reads the global variable
+#'   `db.pwd` instead. The default `db.pwd` is that global variable.
+#' @param tables Character vector of reference-category table names. The default
+#'   `tables` refers to itself and errors unless the argument is supplied.
+#' @param df.dataTable Data frame whose column names contain the logFC columns.
+#' @param outputDir Character, default `""`. Directory for the
+#'   `<project.code>.enriched.categories.txt` file (normally
+#'   `<projectDir>/outputs`); created if missing. If `""`, `GSEADir` is used.
+#' @param project.code Character, default `"p001"`. Project code used in file
+#'   and table names.
+#' @return A character vector of PHP lines for the website settings file:
+#'   a header, `$enriched_categories_table`, `$enriched_padj_cols` (NES column
+#'   names) and `$image_link_array`.
+#' @details
+#' * Each result folder must contain exactly two `gsea_report*.xls` files
+#'   (positive and negative); columns `NAME`, `FDR.q.val`, `NES` are kept.
+#' * Contrasts are merged on `NAME`; missing values are set to `"1"`.
+#' * Category metadata (`cat_id`, `cat_type`, `data_source`, `comments_1`,
+#'   `comments_2`, `cat_item_size`) is joined via upper-cased, underscore
+#'   `cat_name` (non-MSigDB tables) to the GSEA `NAME`.
+#' * `gsea_display_score` = sum of the `padj_` columns.
+#' @section Side effects:
+#'   * Changes the working directory repeatedly (`GSEADir`, result folders,
+#'     `outputDir`) and does not restore it.
+#'   * Writes in `GSEADir`: `<contrast>.file.transfer.sh` per contrast,
+#'     `GSEAmasterscript.sh`, `GSEAplotfileTransfer.sh` and `temp.file.txt`.
+#'   * Writes `<project.code>.enriched.categories.txt` in `outputDir`.
+#'   * Database: reads the reference tables; creates (drops and re-creates)
+#'     table `refDBTableName` in database `enriched_categories` via
+#'     [upload.datatable.to.database()].
+#'   * Reads global variables `db.pwd` and `port` (no `port` argument exists).
+#'   * Attaches RMySQL with `library()`; prints messages.
+#' @note Requires the global variables `db.pwd` and `port`. Only the last
+#'   contrast's transfer script is listed in `GSEAplotfileTransfer.sh`.
+#' @examples
+#' \dontrun{
+#' gsea.lines <- create.GSEA.table(
+#'     GSEADir = paste0(Obio@parameterList$localWorkDir, "GSEA/"),
+#'     logFC.column.name = "logFC",
+#'     refDBTableName = paste0(project.code, "_GSEA_enriched_categories_table"),
+#'     db.user = db.user,
+#'     db.password = db.pwd,
+#'     tables = c("mysigdb_h_hallmarks", "mysigdb_c2_1329_canonical_pathways"),
+#'     df.dataTable = Obio@databaseTable,
+#'     outputDir = paste0(Obio@parameterList$projectDir, "outputs/"),
+#'     project.code = project.code
+#' )
+#' }
+#' @seealso [create.gsea.rnk.files()], [import.db.table.from.db()],
+#'   [upload.datatable.to.database()]
+#' @family gene category functions
 #' @export
-#'
-#'
 create.GSEA.table <- function(
   GSEADir,
   logFC.column.name = "logFC",
@@ -307,6 +476,7 @@ create.GSEA.table <- function(
     #####################################################################
     # Function#
     #####################################################################
+    ## Reads the two gsea_report*.xls files (pos/neg) of one GSEA result folder.
     compile.gsea.results <- function(folder.name) {
         cwd <- getwd()
         setwd(folder.name)
@@ -326,6 +496,7 @@ create.GSEA.table <- function(
     if (length(grep("error", folder.list)) > 0) {
         folder.list <- folder.list[-grep("error", folder.list)]
     }
+    ## Contrast ID = first 10 characters of the GSEA result folder name.
     samples <- unique(substr(folder.list, 1, 10))
     logFC.samples <- names(df.dataTable)[grep(logFC.column.name, names(df.dataTable))]
 
@@ -348,6 +519,7 @@ create.GSEA.table <- function(
                 assign(name.all, rbind(get(name.all), get(name)))
             }
         }
+        ## Keep significant categories only (FDR <= 0.05).
         assign(name.all, get(name.all)[get(name.all)$FDR.q.val <= 0.05, ])
 
         if (j == 1) {
@@ -359,6 +531,7 @@ create.GSEA.table <- function(
         } else {
             all.samples.vector <- append(all.samples.vector, name.all)
             enriched.categories <- merge(enriched.categories, get(name.all), by.x = "NAME", by.y = "NAME", all = TRUE)
+            ## Categories not significant in a contrast get padj/NES "1".
             enriched.categories[is.na(enriched.categories)] <- "1"
             names(enriched.categories)[which(names(enriched.categories) == "FDR.q.val")] <- paste("padj_", substr(logFC.samples[j], 18, 50), sep = "")
             names(enriched.categories)[which(names(enriched.categories) == "NES")] <- paste("NES_", substr(logFC.samples[j], 18, 50), sep = "")
@@ -405,9 +578,11 @@ create.GSEA.table <- function(
         }
 
         cat_names <- sapply(full.file.list, function(x) unlist(strsplit(x, "_")))
+        ## Precedence: (3:length(x)) - 1 = 2:(length(x) - 1), i.e. drops 'enplot' prefix and number suffix.
         cat_names <- sapply(cat_names, function(x) paste(x[3:length(x) - 1], collapse = "_"))
 
         ## Escape all ( and ) in full path list
+        ## Escape shell metacharacters for the cp commands.
         full.path.list <- gsub("\\(", "\\\\\\(", full.path.list)
         full.path.list <- gsub("\\)", "\\\\\\)", full.path.list)
 
@@ -423,6 +598,7 @@ create.GSEA.table <- function(
         # Destinatin folder GSEA/enrichment_plots
 
         setwd(GSEADir)
+        ## NOTE: gseaTrVec is always empty, so gseaShVec keeps only the last contrast.
         gseaShVec <- c(
             gseaTrVec,
             paste0(
@@ -476,6 +652,7 @@ create.GSEA.table <- function(
 
 
         ## Make individual shell script ##
+        ## Write per-contrast copy script into GSEADir.
         sink(file = paste(samples[j], ".file.transfer.sh", sep = ""))
 
         cat("mkdir -p enrichment_plots")
@@ -569,12 +746,14 @@ create.GSEA.table <- function(
     # tables = tables[grep("mysigdb", tables)]
 
     # Get all categories from all tables
+    ## Uses global variables port and db.pwd (not function arguments).
     for (i in 1:length(tables)) {
         temp.cat.list <- import.db.table.from.db(
             host = host,
             port = port,
             dbname = refdbname,
             dbtable = tables[i],
+            ## NOTE: global db.pwd; the db.password argument is not used.
             password = db.pwd,
             user = db.user
         )
@@ -595,6 +774,7 @@ create.GSEA.table <- function(
         )
 
 
+        ## Normalise non-MSigDB names to the GSEA style (upper case, underscores).
         if (length(grep("mysigdb", tables[i])) == 0) {
             temp.cat.list$comments_2 <- ""
             temp.cat.list$cat_name <- toupper(temp.cat.list$cat_name)
@@ -623,6 +803,7 @@ create.GSEA.table <- function(
         df.temp <- df.temp[, c("cat_names", "image_link")]
         names(df.temp) <- c("cat_names", paste(samples[j], "_image_link", sep = ""))
         enriched.categories <- unique(merge(enriched.categories, df.temp, by.x = "NAME", by.y = "cat_names", all = TRUE))
+        ## Write/read round trip re-types columns and turns NA into "".
         write.table(enriched.categories, "temp.file.txt", row.names = FALSE, sep = "\t")
         enriched.categories <- read.delim("temp.file.txt", header = TRUE, sep = "\t", stringsAsFactors = FALSE)
         enriched.categories[is.na(enriched.categories)] <- ""
@@ -661,6 +842,7 @@ create.GSEA.table <- function(
     ##############################################
     padj.cols <- names(df.enriched)[grep("padj", names(df.enriched))]
     if (length(padj.cols) > 0) {
+        ## Display score = sum of padj over contrasts (lower = more enriched).
         df.enriched[["gsea_display_score"]] <- as.numeric(df.enriched[, padj.cols[1]])
         if (length(padj.cols) > 1) {
             for (l in 2:length(padj.cols)) {
@@ -677,6 +859,7 @@ create.GSEA.table <- function(
 
     df.enriched <- unique(df.enriched)
 
+    ## Drops and re-creates the table in the enriched_categories database.
     upload.datatable.to.database(
         host = host,
         port = port,
@@ -732,14 +915,48 @@ create.GSEA.table <- function(
 ###############################################################################
 ## (20) Function add2labCatSelectionDBtable()                                ##
 ##                                                                           ##
-#' @title add2labCatSelectionDBtable
+#' Score reference categories by overlap with a gene list
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Prepares a reference-category table for a lab category selection table: for
+#' each category counts how many genes of a list of relevant genes it contains
+#' and computes a weight (count / category size). Part C (database) helper for
+#' the category-selection views of the website.
+#'
+#' @param df.ref Data frame of reference categories with columns `cat_name`,
+#'   `cat_id`, `hgnc_symbol`, `mgi_symbol`, `cat_item_size`, `comments_1`.
+#'   Default `"reference table"` is a placeholder.
+#' @param cat_group_name Character, default `"Tybulewicz lab"`. Value for the
+#'   new `cat_group` column.
+#' @param reference.gene.vector Character vector. Intended gene list, but not
+#'   used: the body reads the global variable `relevant.genes` instead.
+#'   Default is a placeholder string.
+#' @param ref.gene.vec.id Character, default `"hgnc_symbol"`. Gene column of
+#'   `df.ref` to compare against (`;`-separated, optional `(value)` suffixes).
+#' @param cat_views Not used (the `cat_views` column is always 0). Default `NA`.
+#' @return A data frame: unique rows of `df.ref[, c("cat_name", "cat_id",
+#'   "cat_item_size", "comments_1")]` plus `cat_group`, `cat_count` (overlap with
+#'   `relevant.genes`, using exact or upper-case matching, whichever is larger),
+#'   `cat_weight` (`round(cat_count / cat_item_size, 2)`, 0 if size is 0) and
+#'   `cat_views` (0).
+#' @section Side effects:
+#'   Reads the global variable `relevant.genes`. May print a counter once after
+#'   the loop.
+#' @note Requires the global variable `relevant.genes`; errors if it does not
+#'   exist.
+#' @examples
+#' \dontrun{
+#' relevant.genes <- c("Vav1", "Rac2", "Zap70")
+#' df.sel <- add2labCatSelectionDBtable(
+#'     df.ref = import.db.table.from.db(dbtable = "ag_lab_categories", password = db.pwd),
+#'     cat_group_name = "Tybulewicz lab",
+#'     reference.gene.vector = relevant.genes,
+#'     ref.gene.vec.id = "mgi_symbol"
+#' )
+#' }
+#' @seealso [add.category.to.lab.reference.table.hs()], [import.db.table.from.db()]
+#' @family gene category functions
 #' @export
-#'
-#'
 add2labCatSelectionDBtable <- function(
   df.ref = "reference table",
   cat_group_name = "Tybulewicz lab",
@@ -770,6 +987,7 @@ add2labCatSelectionDBtable <- function(
         gene.vector <- sapply(gene.vector, function(x) unlist(strsplit(x, "\\("))[1])
         gene.vector <- as.vector(na.omit(gene.vector))
         gene.vector <- gene.vector[gene.vector != ""]
+        ## NOTE: relevant.genes is a global variable; reference.gene.vector is not used.
         a <- sum(relevant.genes %in% gene.vector)
         b <- sum(toupper(relevant.genes) %in% gene.vector)
         if (a >= b) {
@@ -778,6 +996,7 @@ add2labCatSelectionDBtable <- function(
             df.ref[i, "cat_count"] <- b
         }
     }
+    ## Outside the loop: runs once with the last i.
     if (i %% 100 == 0) {
         print(cat(i))
     }
@@ -802,14 +1021,37 @@ add2labCatSelectionDBtable <- function(
 ###############################################################################
 # (9C) Create timecourse cat lines                                            #
 ###############################################################################
-#' @title create.timecourse.cat.lines
+#' Create website parameter lines for a timecourse display
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Builds the PHP parameter lines that describe the dataseries, colours,
+#' timepoints and sample columns of a timecourse experiment for the project
+#' website settings file. Part C (website/database) of the bulk RNA-seq workflow.
+#'
+#' @param df.design Data frame with columns `dataseries`, `dataseries_color`,
+#'   `sample.group`, `sample.id` and `timepoint` (numeric).
+#' @param display.median.string Character, default `"calculate_median"`. Value of
+#'   `$display_median`; alternatively a column suffix such as `"_avg"`.
+#' @return A character vector of PHP lines: header, `$datasets`,
+#'   `$dataset_colors`, `$timepoint_array`, one `$<dataseries>` array per
+#'   dataseries listing its sample groups, one `$<sample.group>` array per group
+#'   listing `norm_counts_<sample.id>` columns, `$display_median` and an end
+#'   marker.
+#' @details
+#' Rows are ordered by `timepoint`, `dataseries`, `sample.id`, `sample.group`
+#' before the arrays are built, so the array order follows time.
+#' @section Side effects:
+#'   None.
+#' @examples
+#' \dontrun{
+#' tc.lines <- create.timecourse.cat.lines(
+#'     df.design = Obio@dfDesign,
+#'     display.median.string = "calculate_median"
+#' )
+#' }
+#' @seealso [create.GSEA.table()]
+#' @family gene category functions
 #' @export
-#'
-#'
 create.timecourse.cat.lines <- function(
   df.design,
   display.median.string = "calculate_median"
@@ -823,6 +1065,7 @@ create.timecourse.cat.lines <- function(
     # To create the timepoint array an >>timepoint<< column (integers/double (hours, minutes, days))
 
     df.design.select <- unique(df.design[, c("dataseries", "dataseries_color", "sample.group", "sample.id", "timepoint")])
+    ## Order by time so arrays follow the timecourse.
     df.design.select <- df.design.select[order(
         df.design.select$timepoint,
         df.design.select$dataseries,
@@ -884,14 +1127,43 @@ create.timecourse.cat.lines <- function(
 ###############################################################################
 ## (18) Retrieve gene category from db                                       ##
 ###############################################################################
-#' @title retrieve.gene.category.from.db
+#' Retrieve the genes of one reference category from the database
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Looks up a gene category by `cat_id` in the reference-category database and
+#' returns its gene symbols. Used in Part B (analysis) scripts, for example to
+#' highlight category genes in heatmaps or plots.
+#'
+#' @param cat_id Character, default `"mysigdb_c5_MF__127"`. Category ID; the
+#'   table name is the part before `__`.
+#' @param dbname Character, default `"reference_categories_db_new"`.
+#' @param user Character, default `"boeings"`. MySQL user.
+#' @param password Character, default `""`. MySQL password.
+#' @param host Character, default `"www.biologic-db.org"`.
+#' @param port Numeric, default `6008`.
+#' @param gene.symbol Character, default `"mgi_symbol"`. Gene column to return
+#'   (`hgnc_symbol` or `mgi_symbol`).
+#' @param print.cat.name Logical, default `TRUE`. Print the category name and ID.
+#' @return A character vector of unique gene symbols (empty and `NA` entries
+#'   removed). Any `(value)` suffixes stored with the symbols are kept.
+#' @details
+#' Two queries (`cat_id, cat_name`, then the gene column) are built by pasting
+#' the arguments into SQL; `cat_id` and `gene.symbol` must be trusted values.
+#' @section Side effects:
+#'   Opens and closes two MySQL connections (read-only). Attaches RMySQL with
+#'   `library()`. Prints the category name/ID if `print.cat.name`.
+#' @examples
+#' \dontrun{
+#' genes <- retrieve.gene.category.from.db(
+#'     cat_id = "ag_lab_categories__10",
+#'     password = db.pwd,
+#'     user = db.user,
+#'     gene.symbol = "hgnc_symbol"
+#' )
+#' }
+#' @seealso [import.db.table.from.db()], [add.category.to.lab.reference.table.hs()]
+#' @family gene category functions
 #' @export
-#'
-#'
 retrieve.gene.category.from.db <- function(
   cat_id = "mysigdb_c5_MF__127",
   dbname = "reference_categories_db_new",
@@ -904,6 +1176,7 @@ retrieve.gene.category.from.db <- function(
 ) {
     library(RMySQL)
 
+    ## Table name is the cat_id prefix before '__'.
     table <- unlist(
         strsplit(
             cat_id, "__"
@@ -913,6 +1186,7 @@ retrieve.gene.category.from.db <- function(
     ## Query category name ##
     drv <- RMySQL::MySQL()
 
+    ## SQL built by pasting arguments: inputs must be trusted.
     sql.query <- paste0(
         "SELECT cat_id, cat_name from ",
         table,
@@ -1007,14 +1281,86 @@ retrieve.gene.category.from.db <- function(
 
 ###############################################################################
 ## Function update                                                           ##
-#' @title add.category.to.lab.reference.table.hs
+#' Add or update a gene category in a lab reference-category table
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Converts a gene list to human and mouse symbols (NCBI HomoloGene), then
+#' inserts it as a new category, or updates the category of the same name, in a
+#' lab category table of the reference-category database, and optionally adds a
+#' category description. Part C (database) / scripts helper.
+#'
+#' @param host Character, default `"www.biologic-db.org"`.
+#' @param port Numeric, default `6008`.
+#' @param pwd Character. MySQL password used for most connections. Default is
+#'   the global variable `db.pwd`.
+#' @param user Character, default `"boeings"`.
+#' @param cat.ref.db Character, default `"reference_categories_db_new"`.
+#' @param cat.ref.db.table Character, default `"cs_lab_categories"`. Target
+#'   table; created `LIKE ag_lab_categories` if it does not exist.
+#' @param gene.vector Character vector of gene symbols. Default is the global
+#'   variable `gene.vec`.
+#' @param gene.id Character, default `"hgnc_symbol"`. Type of `gene.vector`:
+#'   `"hgnc_symbol"` or `"mgi_symbol"`.
+#' @param mm.hs.conversion.file Character. Path to the NCBI HomoloGene
+#'   `homologene.data` file. The default is a hardcoded Windows path that must
+#'   be replaced.
+#' @param cat_name Character. Category name; an existing category with this
+#'   name is updated. Default `"lung_cancer_late_subclonal_driver_genes"`.
+#' @param cat_type Character, default `"cs_lab"`.
+#' @param data_source Character, default `"Swanton lab"`.
+#' @param comments_1 Character, default `""`. If `""`, set to
+#'   `category.description.php?cat_id=<cat_id>` and a description row is added.
+#' @param comments_2 Character, default `""`.
+#' @param new.lab.category.table Logical, default `FALSE`. If `TRUE`, the target
+#'   table is dropped first and keys/column types are set afterwards.
+#' @param cat.description.db Character, default `"internal_categories"`.
+#' @param cat.description.db.table Character, default `"category_description"`.
+#' @param cat.description.text Character. Description inserted into the
+#'   description table.
+#' @param lab.name Character, default `"Swanton"`. Value of the `lab` column in
+#'   the description table.
+#' @param replaceExistingCatName Logical, default `TRUE`. Not used; an existing
+#'   category of the same name is always updated.
+#' @return The `cat_id` (character, `<cat.ref.db.table>__<n>`) of the added or
+#'   updated category.
+#' @details
+#' * Genes: `NA`/empty removed, unique; symbols of the other species are added
+#'   from HomoloGene (taxon 9606 / 10090); stored as `;a;b;c;` strings.
+#' * `cat_item_size` is the number of input genes.
+#' * New categories get `cat_id` = max existing numeric suffix + 1 and
+#'   `row_names` = `MAX(row_names)` + 1.
+#' * The column layout is read from table `js_lab_categories`.
+#' * SQL is built by pasting values; values containing `'` break the query.
+#' @section Side effects:
+#'   * Database: may `CREATE TABLE`, `DROP TABLE` (if `new.lab.category.table`),
+#'     `INSERT` or `UPDATE` one row in `cat.ref.db.table`, `ALTER TABLE`
+#'     (keys/types) and `INSERT` into `cat.description.db.table`.
+#'   * Calls [killDbConnections()], closing all open MySQL connections.
+#'   * The upload is retried in a `while` loop until it succeeds; a persistent
+#'     error loops forever.
+#'   * Reads the global variable `db.pwd` (first connections) and, through the
+#'     defaults, `gene.vec`. Attaches RMySQL; prints a message.
+#' @note Requires the global variable `db.pwd` even when `pwd` is supplied.
+#' @examples
+#' \dontrun{
+#' cat_id <- add.category.to.lab.reference.table.hs(
+#'     pwd = db.pwd,
+#'     user = db.user,
+#'     cat.ref.db.table = "ag_lab_categories",
+#'     gene.vector = c("VAV1", "RAC2", "ZAP70"),
+#'     gene.id = "hgnc_symbol",
+#'     mm.hs.conversion.file = "/camp/stp/babs/working/boeings/Projects/reference_data/homologene.data.txt",
+#'     cat_name = "my_signature_genes",
+#'     cat_type = "ag_lab",
+#'     data_source = "Tybulewicz lab",
+#'     cat.description.text = "Example signature",
+#'     lab.name = "Tybulewicz"
+#' )
+#' }
+#' @seealso [retrieve.gene.category.from.db()], [msigdb.gmt2refDB()],
+#'   [killDbConnections()]
+#' @family gene category functions
 #' @export
-#'
-#'
 add.category.to.lab.reference.table.hs <- function(
   host = "www.biologic-db.org",
   port = 6008,
@@ -1052,6 +1398,7 @@ add.category.to.lab.reference.table.hs <- function(
     #########################
     # Function################
     #########################
+    ## HomoloGene: map human (9606) and mouse (10090) symbols via the HomoloGene group ID.
     make.mm.hs.conversion.table <- function(mm.hs.conversion.file) {
         cwd <- getwd()
         df.ncbi <- read.delim(mm.hs.conversion.file, header = FALSE, sep = "\t", stringsAsFactors = FALSE)
@@ -1074,6 +1421,7 @@ add.category.to.lab.reference.table.hs <- function(
     df.conversion <- make.mm.hs.conversion.table(mm.hs.conversion.file)
     names(df.conversion) <- c("hgnc_symbol", "mgi_symbol")
 
+    ## Builds a one-column data frame named after gene.id.
     assign(gene.id, gene.vector)
     df.new <- data.frame(get(gene.id))
     names(df.new) <- gene.id
@@ -1101,6 +1449,7 @@ add.category.to.lab.reference.table.hs <- function(
     # data_source = rep(data_source, length(gene.vector))
     # comments_1 = rep(comments_1, length(gene.vector))
     # comments_2 = rep(comments_2, length(gene.vector))
+    ## Category size = number of input genes (before ortholog mapping).
     cat_item_size <- length(gene.vector)
 
     ############################################################################
@@ -1112,6 +1461,7 @@ add.category.to.lab.reference.table.hs <- function(
     dbDB <- DBI::dbConnect(
         drv = RMySQL::MySQL(),
         user = user,
+        ## NOTE: global db.pwd, not the pwd argument (later connections use pwd).
         password = db.pwd,
         host = host,
         port = port,
@@ -1121,6 +1471,7 @@ add.category.to.lab.reference.table.hs <- function(
     dfTest <- DBI::dbGetQuery(dbDB, query)
 
 
+    ## Create the lab table from the ag_lab_categories template if it is missing; otherwise the check query is re-run.
     if (nrow(dfTest) == 0) {
         query <- paste0("CREATE TABLE ", cat.ref.db.table, " LIKE ag_lab_categories;")
     }
@@ -1151,6 +1502,7 @@ add.category.to.lab.reference.table.hs <- function(
     DBI::dbDisconnect(dbDB)
     updateCat <- FALSE
 
+    ## Existing category of the same name: update in place; otherwise allocate the next cat_id.
     if (nrow(dfTest) == 1) {
         cat_id <- dfTest[, "cat_id"]
         updateCat <- TRUE
@@ -1201,6 +1553,7 @@ add.category.to.lab.reference.table.hs <- function(
         host = host,
         port = port
     )
+    ## Empty query: used only to obtain the column layout.
     df.ref <- DBI::dbGetQuery(dbDB, "SELECT DISTINCT * FROM js_lab_categories WHERE cat_id = 'not_existing'")
     DBI::dbDisconnect(dbDB)
 
@@ -1254,6 +1607,7 @@ add.category.to.lab.reference.table.hs <- function(
     }
 
     uploaded <- FALSE
+    ## Retries until success; a persistent error (e.g. a quote in cat_name) loops forever.
     while (!uploaded) {
         tryCatch(
             {
@@ -1348,14 +1702,72 @@ add.category.to.lab.reference.table.hs <- function(
 ###############################################################################
 ## (21) msigdb.gmt2refDB()                                                   ##
 ###############################################################################
-#' @title msigdb.gmt2refDB
+#' Upload a GMT gene-set file to a reference-category database table
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Converts a GMT gene-set table (e.g. from MSigDB) to the reference-category
+#' table format, adding human and mouse symbols via NCBI HomoloGene, and
+#' appends it to (or replaces) a table in the reference database. Part C
+#' (database) maintenance function.
+#'
+#' @param df.gmt Data frame of a GMT file read with `header = FALSE`: column 1 =
+#'   category name, column 2 = description/URL, columns 3+ = genes (optionally
+#'   `gene,value`). The default is a placeholder string containing example code.
+#' @param host Character, default `"www.biologic-db.org"`.
+#' @param port Numeric MySQL port. The default `port` refers to itself and
+#'   errors unless the argument is supplied.
+#' @param db.user Character, default `"boeings"`.
+#' @param pwd Character. Not used; the body reads the global variable `db.pwd`.
+#'   Default `"pwd"`.
+#' @param ref.db Character. Target database. Default `"reference_database"` is a
+#'   placeholder.
+#' @param ref.db.table Character. Target table. Default is a placeholder.
+#' @param cat_type Character, default `"mysigdb_c5"`.
+#' @param data_source Character, default `"Broad Institute"`.
+#' @param keep.gene.values Logical, default `FALSE`. Not used; values are kept
+#'   whenever the first gene of a set carries one.
+#' @param gene.id Character, default `"hgnc_symbol"`. Species of the GMT
+#'   symbols: `"hgnc_symbol"` or `"mgi_symbol"`.
+#' @param create.new.table Logical, default `FALSE`. If `TRUE`, drop and
+#'   re-create the table, numbering from 1, and set keys/column types.
+#' @param mm.hs.conversion.file Character. Path to NCBI `homologene.data`. The
+#'   default is a hardcoded Windows path that must be replaced.
+#' @return The value of the final `dbDisconnect()` call (`TRUE` on success);
+#'   `NULL` early if `gene.id` is invalid. The useful output is the uploaded
+#'   table with columns `hgnc_symbol`, `mgi_symbol`, `cat_id`
+#'   (`<ref.db.table>__<n>`), `cat_name`, `cat_type`, `data_source`,
+#'   `comments_1`, `comments_2`, `cat_item_size`, `row_names`.
+#' @details
+#' * When appending, `cat_id` numbering and `row_names` continue from the
+#'   existing maxima.
+#' * Gene strings are stored as `;a;b;` or `;a(1.2);b(0.5);` when values exist.
+#' * `cat_item_size` is the number of unique input genes of the set.
+#' @section Side effects:
+#'   * Database: reads `SHOW TABLES`, may `DROP TABLE`, appends rows with
+#'     `dbWriteTable()`, and runs `ALTER TABLE` statements when
+#'     `create.new.table`.
+#'   * Reads the global variable `db.pwd`. Attaches RMySQL; prints progress
+#'     every 1000 categories.
+#' @note Requires the global variable `db.pwd`.
+#' @examples
+#' \dontrun{
+#' df.gmt <- read.delim("h.all.v7.symbols.gmt", header = FALSE, sep = "\t",
+#'     stringsAsFactors = FALSE)
+#' msigdb.gmt2refDB(
+#'     df.gmt = df.gmt,
+#'     port = 6008,
+#'     db.user = db.user,
+#'     ref.db = "reference_categories_db_new",
+#'     ref.db.table = "mysigdb_h_hallmarks",
+#'     cat_type = "mysigdb_h",
+#'     gene.id = "hgnc_symbol",
+#'     create.new.table = TRUE,
+#'     mm.hs.conversion.file = "/camp/stp/babs/working/boeings/Projects/reference_data/homologene.data.txt"
+#' )
+#' }
+#' @seealso [add.category.to.lab.reference.table.hs()], [dbcat2gmt()]
+#' @family gene category functions
 #' @export
-#'
-#'
 msigdb.gmt2refDB <- function(
   df.gmt = "read.delim(gmt.file, header=FALSE, sep = '\t', stringsAsFactors = FALSE)",
   host = "www.biologic-db.org",
@@ -1405,6 +1817,7 @@ msigdb.gmt2refDB <- function(
     df.gmt <- data.frame(df.gmt)
 
     ## Condense gene columns 3:n into column 3##
+    ## GMT: col 1 name, col 2 description, cols 3+ genes.
     df.genes <- df.gmt[, 3:ncol(df.gmt)]
     df.gmt <- df.gmt[, 1:2]
     df.gmt[["hgnc_symbol"]] <- ""
@@ -1436,6 +1849,7 @@ msigdb.gmt2refDB <- function(
     dbDB <- dbConnect(
         MySQL(),
         user = db.user,
+        ## NOTE: global db.pwd; the pwd argument is not used.
         password = db.pwd,
         host = host,
         port = port,
@@ -1443,6 +1857,7 @@ msigdb.gmt2refDB <- function(
     )
     tables <- as.vector(dbGetQuery(dbDB, paste0("SHOW TABLES IN ", ref.db))[, 1])
 
+    ## New table: number from 1; otherwise continue cat_id and row_names.
     if (is.na(match(ref.db.table, tables)) | create.new.table) {
         ## if table does not exist yet ##
         first.id <- 1
@@ -1481,6 +1896,7 @@ msigdb.gmt2refDB <- function(
 
         df.gene <- data.frame(gene.vec, stringsAsFactors = FALSE)
         df.gene[["gene_name"]] <- as.vector(sapply(gene.vec, function(x) unlist(strsplit(x, ","))[1]))
+        ## Optional numeric value after a comma (gene,value).
         df.gene[["value"]] <- as.vector(sapply(gene.vec, function(x) unlist(strsplit(x, ","))[2]))
 
         if (unique(df.gene$value)[1] == "" | is.na(df.gene$value)[1]) {
@@ -1505,6 +1921,7 @@ msigdb.gmt2refDB <- function(
             df.gene <- merge(df.gene, df.temp, by.x = "mgi_symbol", by.y = "mgi_symbol", all = TRUE)
             df.gene[is.na(df.gene)] <- ""
             df.gene[["hgnc_value"]] <- ""
+            ## NOTE: filters on mgi_symbol; hgnc_symbol was probably intended.
             df.gene[df.gene$mgi_symbol != "", "hgnc_value"] <- df.gene[df.gene$mgi_symbol != "", "mgi_value"]
         } else {
             print("Error: No valid gene id provided. Allowed: hgnc_symbol or mgi_symbol")

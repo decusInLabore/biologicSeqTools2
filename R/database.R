@@ -5,15 +5,33 @@
 ## Kill connections                                                          ##
 
 
-#' @title A method
+#' Close all open MySQL connections of the current R session
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Utility for the database upload steps (Part C): lists every connection opened
+#' with the RMySQL driver in this R session and disconnects it. It is called by
+#' [upload.datatable.to.database()] before every chunk upload so that stale
+#' connections do not exhaust the server connection limit.
+#'
+#' @return Invisible `NULL` (the value of the final `for` loop). Called for its
+#'   side effects.
+#' @details
+#' * Connections are listed with `dbListConnections(MySQL())` and closed one by
+#'   one with `dbDisconnect()`.
+#' * Only RMySQL connections are affected; RSQLite connections stay open.
+#' @section Side effects:
+#'   Attaches RMySQL with `library(RMySQL)`. Prints the list of connections.
+#'   Closes *all* RMySQL connections of the session, including connections
+#'   opened by other code.
+#' @examples
+#' \dontrun{
+#' killDbConnections()
+#' }
+#' @seealso [upload.datatable.to.database()], [doQuery()]
+#' @family database functions
 #' @export
-#'
-#'
 killDbConnections <- function() {
+    ## Attaches RMySQL; every MySQL connection of this R session is closed below
     library(RMySQL)
     all_cons <- dbListConnections(MySQL())
     print(all_cons)
@@ -26,16 +44,52 @@ killDbConnections <- function() {
 ###############################################################################
 
 
-#' @title inferDBcategories
-#'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
-#' @export
-#'
 ###############################################################################
 ## Function inferDBcategories                                                ##
 
+#' Infer MySQL column types for a data frame
+#'
+#' @description
+#' Builds a column-type specification for [upload.datatable.to.database()]
+#' (argument `db.col.parameter.list`) from the content of a data frame. Used in
+#' Part C (database upload) and by single-cell / category upload helpers when the
+#' columns of a table are not covered by the default type list.
+#'
+#' @param dfData data.frame whose columns should be typed. Must have at least one
+#'   column; column names are used verbatim in the returned regular expressions.
+#' @return A named list. Names are MySQL column definitions (for example
+#'   `"DECIMAL(6,3) NULL DEFAULT NULL"`); each element is a character vector of
+#'   anchored regular expressions `"^<column name>$"`. The element
+#'   `"BIGINT(8) NULL DEFAULT NULL"` always contains `"^row_names$"` (appended
+#'   at the end, even if `row_names` is already a column of `dfData`).
+#' @details
+#' * The width of a column is `max(nchar(as.character(x))) + 2`.
+#' * Integer columns: `INT(8)` if the width is at most 8, otherwise `BIGINT(8)`.
+#' * Other numeric columns, by column maximum: `<= 1` -> `DECIMAL(6,5)`,
+#'   `<= 1000` -> `DECIMAL(6,3)`, `<= 10000` -> `DECIMAL(6,1)`, otherwise
+#'   `DECIMAL(9,1)`. Only the maximum is used; minima are ignored.
+#' * All non-numeric columns (character, factor, logical): `VARCHAR(100)` (utf8)
+#'   if the width is below 100, otherwise `VARCHAR(255)`. The `VARCHAR(50)` and
+#'   `VARCHAR(10)` branches are never reached.
+#' @section Side effects:
+#'   None. Columns that are entirely `NA` produce warnings from `max()`.
+#' @note Because only the column maximum is inspected, columns with large
+#'   negative values (e.g. a logFC column with maximum below 1) can receive a
+#'   type that cannot hold them, and strings longer than 253 characters are typed
+#'   `VARCHAR(255)`.
+#' @examples
+#' \dontrun{
+#' dbCatList <- inferDBcategories(dfData = dfUpload)
+#' upload.datatable.to.database(
+#'     host = host, user = db.user, password = db.pwd,
+#'     prim.data.db = "project_data_db", dbTableName = "p123_sc_table",
+#'     df.data = dfUpload, db.col.parameter.list = dbCatList,
+#'     new.table = TRUE
+#' )
+#' }
+#' @seealso [upload.datatable.to.database()]
+#' @family database functions
+#' @export
 inferDBcategories <- function(
   dfData
 ) {
@@ -43,6 +97,7 @@ inferDBcategories <- function(
 
     for (i in 1:ncol(dfData)) {
         classLabel <- ""
+        ## Width of the longest value as text, plus 2 characters of headroom
         maxStringLength <- max(nchar(as.character(dfData[, i])), na.rm = T) + 2
 
         if (is.numeric(dfData[, i])) {
@@ -53,6 +108,7 @@ inferDBcategories <- function(
                     classLabel <- "BIGINT(8) NULL DEFAULT NULL"
                 }
             } else {
+                ## Precision is chosen from the column maximum only; negative values are not considered
                 if (max(dfData[, i], na.rm = T) <= 1) {
                     classLabel <- "DECIMAL(6,5) NULL DEFAULT NULL"
                 } else if (max(dfData[, i], na.rm = T) <= 1000) {
@@ -66,6 +122,7 @@ inferDBcategories <- function(
         } else {
             ## Running as character
             classLabel <- "VARCHAR(255) CHARACTER SET utf8 COLLATE utf8_general_ci"
+            ## The < 50 and < 10 branches below are unreachable because < 100 is tested first
             if (maxStringLength < 100) {
                 classLabel <- "VARCHAR(100) CHARACTER SET utf8 COLLATE utf8_general_ci"
             } else if (maxStringLength < 50) {
@@ -75,6 +132,7 @@ inferDBcategories <- function(
             }
         }
 
+        ## Collect anchored regex patterns ^col$ per MySQL column type
         pos <- grep(classLabel, names(dbCatList), fixed = TRUE)
         if (length(pos) > 0) {
             dbCatList[[classLabel]] <- c(dbCatList[[classLabel]], paste0("^", names(dfData)[i], "$"))
@@ -102,14 +160,62 @@ inferDBcategories <- function(
 ###############################################################################
 # Function upload pca.table.to.db()                                           #
 ###############################################################################
-#' @title A method
+#' Upload a PCA coordinate table to a MySQL database
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Legacy Part C helper that writes a table of PCA coordinates (one row per
+#' sample) to a MySQL database for the project web viewer, adds sample-group
+#' colours if missing, and sets column types.
+#'
+#' @param df.pca data.frame with one row per sample. Must contain a `sample_id`
+#'   column, at least one column whose name contains `sample_group` (unless a
+#'   `sample_group_color` column is already present) and coordinate columns named
+#'   `PC1`, `PC2`, ... (or `pca1`, `pca2`, ..., which are renamed).
+#' @param host Character. MySQL server host. Default `"www.biologic-db.org"` is a
+#'   legacy hard-coded server and normally has to be replaced.
+#' @param port Numeric. MySQL server port. Default `6008`.
+#' @param prim.data.db Character. Name of the target database; created if it
+#'   does not exist. Default `"vtl_data"` is an example and must be replaced.
+#' @param password Character. Password used for the first and third connection.
+#'   The table itself is written over a connection that uses the global variable
+#'   `db.pwd` instead (see Note). Default `""`.
+#' @param db.user Character. MySQL user name. Default `"boeings"`.
+#' @param PCAdbTableName Character. Name of the table to create. Default
+#'   `"P79_VTL_ES_PCA"` is an example value that must be replaced.
+#' @return Invisible `NULL` (the value of the final `for` loop). Called for its
+#'   side effects.
+#' @details
+#' * If no column name contains `sample_group_color`, a colour column
+#'   `sample_group_colors...` is created for every `sample_group...` column using
+#'   `scales::hue_pal()` and merged in by group (row order can change).
+#' * Column names starting with `pca` are renamed to `PC...`.
+#' * A `row_names` column `1:nrow(df.pca)` is added.
+#' * `CREATE DATABASE IF NOT EXISTS`, `DROP TABLE IF EXISTS`, `dbWriteTable()`.
+#' * `row_names` is made UNIQUE and PRIMARY KEY; `sample_id` and all
+#'   `sample_group*` columns become `VARCHAR(100)` (latin1); all `PC*` columns
+#'   become `DECIMAL(6,3)`.
+#' @section Side effects:
+#'   Attaches scales and RMySQL with `library()`. Reads the global variable
+#'   `db.pwd`. Creates the database if needed and drops/recreates table
+#'   `PCAdbTableName`. Opens three MySQL connections that are not closed.
+#' @note Requires the global variable `db.pwd`. Fails if `df.pca` has neither a
+#'   `sample_group` nor a `sample_group_color` column, if it has no `PC`/`pca`
+#'   columns, or if it has no `sample_id` column.
+#' @examples
+#' \dontrun{
+#' upload.pca.table.to.db(
+#'     df.pca = dfPCA,
+#'     host = host,
+#'     port = 6008,
+#'     prim.data.db = "project_data_db",
+#'     password = db.pwd,
+#'     db.user = db.user,
+#'     PCAdbTableName = "p123_PCA"
+#' )
+#' }
+#' @seealso [upload.datatable.to.database()], [inferDBcategories()]
+#' @family database functions
 #' @export
-#'
-#'
 upload.pca.table.to.db <- function(
   df.pca,
   host = "www.biologic-db.org",
@@ -120,6 +226,7 @@ upload.pca.table.to.db <- function(
   PCAdbTableName = "P79_VTL_ES_PCA"
 ) {
     # Create color pallets
+    ## Add one hue_pal() colour column per sample_group column unless colours exist
     if (length(grep("sample_group_color", names(df.pca))) == 0) {
         sample.group.vec <- names(df.pca)[grep("sample_group", names(df.pca))]
         sample.group.color.vec <- gsub("sample_group", "sample_group_colors", sample.group.vec)
@@ -148,6 +255,7 @@ upload.pca.table.to.db <- function(
     }
 
     if (length(grep("^PCA", names(df.pca))) > 0) {
+        ## Result is not assigned: ^PCA column names stay unchanged (^PC below still matches them)
         gsub("^PCA", "PC", names(df.pca))
     }
 
@@ -163,6 +271,7 @@ upload.pca.table.to.db <- function(
         port = port
     )
     dbGetQuery(dbDB, paste("CREATE DATABASE IF NOT EXISTS ", prim.data.db, sep = ""))
+    ## Reconnect to the project database; uses the global db.pwd, not 'password'
     dbDB <- dbConnect(drv = RMySQL::MySQL(), user = db.user, password = db.pwd, dbname = prim.data.db, host = host, port = port)
     dbGetQuery(dbDB, paste("DROP TABLE IF EXISTS ", PCAdbTableName, sep = ""))
     dbWriteTable(dbDB, PCAdbTableName, df.pca, row.names = FALSE)
@@ -199,6 +308,7 @@ upload.pca.table.to.db <- function(
         }
     }
 
+    ## All PC* columns are stored as DECIMAL(6,3); fails if there is none (1:0)
     dec.6.3.cols <- names(df.pca)[grep("^PC", names(df.pca))]
     for (i in 1:length(dec.6.3.cols)) {
         dbGetQuery(dbDB, paste0("ALTER TABLE ", PCAdbTableName, "
@@ -215,31 +325,115 @@ upload.pca.table.to.db <- function(
 
 ## Indexing of gene name column
 # CREATE INDEX idx_mgi_symbol ON p268_rna_seq_table(mgi_symbol)
-#' @title upload.datatable.to.database
+# 2021-08-1 Added sqlite options #
+#' Upload a data frame to a MySQL or SQLite database table in chunks
 #'
-#' @param host URL or IP address of the database server. NULL if mode is SQLite
-#' @param user database user name. Needs privileges for INSERT, DELETE, DROP and SELECT
-#' @param password database password
-#' @param prim.data.db primary database name
-#' @param dbTableName Name of the database table to upload
-#' @param df.data data.frame to upload to the database
-#' @param db.col.parameter.list This list specifies the category for a database column. This ideally is filled using the function inferDbColumns(dbTableName)
-#' @param increment = 5000,
-#' @param new.table = FALSE,
-#' @param first.row.name.index = 1,
-#' @param startOnlyWithConnectionCount1 = FALSE,
-#' @param cols2Index = NULL,
-#' @param mode = "MySQL"
+#' @description
+#' Central Part C upload function. Writes `df.data` in chunks of `increment`
+#' rows to table `dbTableName` of a MySQL database (or SQLite file), then sets
+#' column types from `db.col.parameter.list` and optionally adds indices. Used
+#' by the house templates for the main RNA-seq result table, category tables and
+#' single-cell tables, and by [createNewProject()] and
+#' [addProject2ProjectTable()].
 #'
-#' @description mode options: SQLite, MySQL
-#' @keywords MySQL SQLite Upload Database
+#' @param host Character. MySQL server host; ignored (may be `NULL`) if
+#'   `mode = "SQLite"`. Default `NULL`.
+#' @param port Numeric. MySQL server port. Default `6008`.
+#' @param user Character. MySQL user; needs CREATE, DROP, INSERT, ALTER, INDEX
+#'   and SELECT privileges. Default `NULL`.
+#' @param password Character. MySQL password. Default `NULL`.
+#' @param prim.data.db Character. MySQL: database name (created if it does not
+#'   exist). SQLite: path to the database file; the parent directory is created
+#'   if necessary. Default `"project.database"` is a placeholder.
+#' @param dbTableName Character. Name of the target table. Default
+#'   `"rnaseqdbTableName"` is a placeholder that must be replaced.
+#' @param df.data data.frame to upload. The default `"df.data.to.upload"` is a
+#'   placeholder string that must be replaced by a data.frame. Column names
+#'   longer than 64 characters are clipped.
+#' @param db.col.parameter.list Named list. Names are MySQL column definitions,
+#'   elements are character vectors of regular expressions matched (with
+#'   `grep()`) against the column names of `df.data`. Every column (including
+#'   `row_names`) must be matched by at least one pattern, otherwise the function
+#'   stops before uploading. The default covers the standard RNA-seq / proteomics
+#'   result columns; [inferDBcategories()] builds a list for arbitrary tables.
+#' @param increment Integer. Number of rows uploaded per chunk. Default `5000`.
+#' @param new.table Logical. If `TRUE`, the table is dropped first, and after the
+#'   upload `row_names` is made UNIQUE and PRIMARY KEY and column types are set
+#'   from `db.col.parameter.list`. If `FALSE` (default), rows are appended to an
+#'   existing table and no column types are changed.
+#' @param first.row.name.index Integer. First value of the generated `row_names`
+#'   column. Default `1`; set it higher when appending.
+#' @param startOnlyWithConnectionCount1 Logical. If `TRUE`, wait (polling every
+#'   30 seconds) until the server reports at most two open connections for the
+#'   hard-coded user `boeingS` before starting. MySQL only. Default `FALSE`.
+#' @param cols2Index Character vector of column names to index after the upload,
+#'   or `NULL` (default) for no indices.
+#' @param indexName Character vector of index names, parallel to `cols2Index`;
+#'   `NULL` or `NA` entries default to `"idx_<column>"`. Default `NULL`.
+#' @param mode Character. `"MySQL"` (default) or `"SQLite"`.
+#' @param addRowNamesColumn Logical. If `TRUE` (default), a column `row_names`
+#'   with values `first.row.name.index` to
+#'   `first.row.name.index + nrow(df.data) - 1` is added (overwriting an existing
+#'   one).
+#' @return Character vector `mysql.cmd`, returned visibly. With
+#'   `new.table = FALSE` it is `""`. With `new.table = TRUE` it is the
+#'   `ALTER TABLE ... ADD UNIQUE(row_names)` statement followed by one
+#'   `ALTER TABLE ... CHANGE ...` statement per element of
+#'   `db.col.parameter.list` (if an element matched no column, the previous
+#'   statement is repeated).
+#' @details
+#' * Optionally waits for a low connection count (see
+#'   `startOnlyWithConnectionCount1`).
+#' * Creates the MySQL database (`CREATE DATABASE IF NOT EXISTS`) or the SQLite
+#'   directory.
+#' * Adds `row_names`, then checks that every column is matched by
+#'   `db.col.parameter.list`; stops with the unmatched names otherwise.
+#' * If `new.table = TRUE`: `DROP TABLE IF EXISTS dbTableName`.
+#' * Uploads `ceiling(nrow / increment)` chunks with
+#'   `dbWriteTable(append = TRUE)`. Each chunk is retried until it succeeds;
+#'   [killDbConnections()] is called before every attempt.
+#' * If `new.table = TRUE`: adds UNIQUE and PRIMARY KEY on `row_names` and sets
+#'   the column type of every matched column with one `ALTER TABLE` per type.
+#'   Errors in these ALTER statements are ignored silently.
+#' * For each entry of `cols2Index`: `CREATE INDEX`; on SQLite, random digits are
+#'   appended to the index name until it is unique in the database.
+#' @section Side effects:
+#'   Creates a MySQL database or SQLite directory/file; drops and recreates
+#'   `dbTableName` if `new.table = TRUE`; appends rows; alters column types;
+#'   creates indices. Calls [killDbConnections()], which closes all RMySQL
+#'   connections of the R session. Prints progress messages. Can sleep in
+#'   30-second steps (`startOnlyWithConnectionCount1`) and retries failed chunk
+#'   uploads indefinitely.
+#' @note A failing chunk (e.g. a permanent SQL error) is retried forever. If the
+#'   first element of `db.col.parameter.list` matches no column and
+#'   `new.table = TRUE`, the function stops after the upload with
+#'   "object 'alteration.string' not found". In SQLite mode the column-type
+#'   statements use MySQL syntax and are skipped silently, and a `prim.data.db`
+#'   path without a directory component (e.g. `"x.db"`) creates a directory of
+#'   that name, so the connection fails.
+#' @examples
+#' \dontrun{
+#' upload.datatable.to.database(
+#'     host = host,
+#'     user = db.user,
+#'     password = db.pwd,
+#'     prim.data.db = Obio@@parameterList$prim.data.db,
+#'     dbTableName = Obio@@parameterList$rnaseqdbTableName,
+#'     df.data = Obio@@databaseTable,
+#'     db.col.parameter.list = list(
+#'         "VARCHAR(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("gene_description"),
+#'         "BIGINT(8) NULL DEFAULT NULL" = c("row_names"),
+#'         "DECIMAL(6,3) NULL DEFAULT NULL" = c("norm_counts", "logFC")
+#'     ),
+#'     new.table = TRUE,
+#'     cols2Index = c("hgnc_symbol")
+#' )
+#' }
+#' @seealso [inferDBcategories()], [killDbConnections()],
+#'   [uploadDbTableInfile()], [import.db.table.from.db()]
+#' @family database functions
 #' @import RMySQL RSQLite DBI
 #' @export
-#'
-#'
-
-# 2021-08-1 Added sqlite options #
-
 upload.datatable.to.database <- function(
   host = NULL,
   port = 6008,
@@ -266,12 +460,14 @@ upload.datatable.to.database <- function(
   mode = "MySQL",
   addRowNamesColumn = TRUE
 ) {
+    ## MySQL limits column names to 64 characters
     if (sum(nchar(names(df.data)) > 64) > 0) {
         print("Table names clipped to 64 characters.")
         names(df.data) <- substr(names(df.data), 1, 64)
     }
 
 
+    ## Optionally wait until the (hard-coded) user has <= 2 open server connections
     if (startOnlyWithConnectionCount1) {
         ## helper function ##
         getConnectonCount <- function(user = "user",
@@ -334,6 +530,7 @@ upload.datatable.to.database <- function(
     # library(RMySQL)
     ## Connect to MySQL to check existence of database ##
     if (mode == "SQLite") {
+        ## SQLite: create the parent directory of the database file if needed
         prim.data.dbPath <- unlist(strsplit(prim.data.db, "/"))[1:(length(unlist(strsplit(prim.data.db, "/"))) - 1)]
         prim.data.dbPath <- paste0(prim.data.dbPath, collapse = "/")
 
@@ -461,10 +658,12 @@ upload.datatable.to.database <- function(
         } else {
             limit <- nrow(df.data)
         }
+        ## Take the next chunk and drop it from df.data (copies the remaining rows each time)
         df.temp <- df.data[1:limit, ]
         df.data <- df.data[(increment + 1):nrow(df.data), ]
 
         uploaded <- FALSE
+        ## Retry this chunk until it succeeds; errors are printed and retried indefinitely
         while (!uploaded) {
             tryCatch(
                 {
@@ -546,6 +745,7 @@ upload.datatable.to.database <- function(
                     cmd.string
                 )
             },
+            ## The message is returned, not printed: failed ALTER statements are silent
             error = function(e) {
                 paste0("Alter not executed. cmd.vector[", i, "]")
             }
@@ -558,6 +758,7 @@ upload.datatable.to.database <- function(
     ######################
     mysql.cmd <- ""
     if (new.table) {
+        ## 'dbname' is never evaluated inside alterDBtable (lazy evaluation), so the undefined variable is harmless
         alterDBtable(
             cmd.string = paste(
                 "ALTER TABLE `",
@@ -641,6 +842,7 @@ upload.datatable.to.database <- function(
                 )
             }
             # print(alteration.string)
+            ## alteration.string is undefined here if the first type class matched no column
             mysql.cmd <- append(
                 mysql.cmd,
                 alteration.string
@@ -688,6 +890,7 @@ upload.datatable.to.database <- function(
             }
 
 
+            ## SQLite index names are unique per database: append random digits until unused
             if (mode == "SQLite") {
                 while (sum(indexCmdName %in% indexVec) > 0) {
                     indexCmdName <- paste0(indexCmdName, sample(9, 1))
@@ -763,14 +966,49 @@ upload.datatable.to.database <- function(
 ###################################
 # (17) Load datatable from database#
 ###################################
-#' @title A method
+#' Download a complete table from a MySQL database
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Reads all distinct rows of a MySQL table into a data.frame. Used in Part C and
+#' by the project-table helpers ([createNewProject()],
+#' [addProject2ProjectTable()]) and category workflows to fetch reference tables.
+#'
+#' @param dbtable Character. Table name. Default `"interpro_categori"`.
+#' @param dbname Character. Database name. Default
+#'   `"reference_categories_db_new"`.
+#' @param user Character. MySQL user. Default `"boeings"`.
+#' @param password Character. MySQL password. Default `""`.
+#' @param host Character. MySQL host. Default `"www.biologic-db.org"` is a legacy
+#'   hard-coded server.
+#' @param port Numeric. MySQL port. Default `6008`.
+#' @return data.frame with the result of `SELECT DISTINCT * FROM dbtable` (all
+#'   columns of the table, including `row_names` if present).
+#' @details
+#' * Counts the rows with `SELECT COUNT(*)`.
+#' * Downloads `SELECT DISTINCT *` repeatedly until the number of downloaded rows
+#'   equals the count, printing a message after each failed attempt.
+#' @section Side effects:
+#'   Attaches RMySQL with `library(RMySQL)`. Sets `options(warn = -1)` during the
+#'   download and restores it on success (not on error). Prints progress.
+#' @note The download is repeated without limit while the row count of
+#'   `SELECT DISTINCT *` differs from `COUNT(*)`, so a table that contains
+#'   duplicate rows makes the function loop forever. The `tryCatch()` error
+#'   handler takes no argument, so a database error surfaces as an
+#'   "unused argument" error.
+#' @examples
+#' \dontrun{
+#' dfProjects <- import.db.table.from.db(
+#'     dbtable = "project_description_table",
+#'     dbname = "reference_categories_db_new",
+#'     user = db.user,
+#'     password = db.pwd,
+#'     host = host
+#' )
+#' }
+#' @seealso [list.db.tables.in.db()], [list.db.table.col.names()],
+#'   [doQuery()]
+#' @family database functions
 #' @export
-#'
-#'
 import.db.table.from.db <- function(dbtable = "interpro_categori",
                                     dbname = "reference_categories_db_new",
                                     user = "boeings",
@@ -778,6 +1016,7 @@ import.db.table.from.db <- function(dbtable = "interpro_categori",
                                     host = "www.biologic-db.org",
                                     port = 6008) {
     ## Helper function ##
+    ## Silence warnings during download; restored at the end (not on error)
     oldw <- getOption("warn")
     options(warn = -1)
 
@@ -795,6 +1034,7 @@ import.db.table.from.db <- function(dbtable = "interpro_categori",
     dbDisconnect(dbDB)
     download <- TRUE
     i <- 1
+    ## Re-download until the DISTINCT row count equals COUNT(*); loops forever if it never does
     while (download) {
         dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname = dbname)
         out <- tryCatch(
@@ -1087,14 +1327,34 @@ import.db.table.from.db <- function(dbtable = "interpro_categori",
 
 ###############################################################################
 ## (47) listExistingProjects()                                              ##
-#' @title listExistingProject
+#' List project names in the project description table
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Returns the distinct project names stored in the project description table of
+#' the reference database. Used before [createNewProject()] to check whether a
+#' project already exists.
+#'
+#' @param user Character. MySQL user. Default `"boeings"`.
+#' @param password Character. MySQL password. Default `""`.
+#' @param host Character. MySQL host. Default `"www.biologic-db.org"` is a legacy
+#'   hard-coded server.
+#' @param port Numeric. MySQL port. Default `6008`.
+#' @param dbname Character. Database name. Default
+#'   `"reference_categories_db_new"`.
+#' @param dbtable Character. Table with a `project_name` column. Default
+#'   `"project_description_table"`.
+#' @return Character vector of distinct `project_name` values, sorted.
+#' @details
+#' * Runs `SELECT DISTINCT project_name FROM dbtable` and sorts the result.
+#' @section Side effects:
+#'   Attaches RMySQL with `library(RMySQL)`. Opens and closes one connection.
+#' @examples
+#' \dontrun{
+#' listExistingProjects(user = db.user, password = db.pwd, host = host)
+#' }
+#' @seealso [createNewProject()], [addProject2ProjectTable()]
+#' @family database functions
 #' @export
-#'
-#'
 listExistingProjects <- function(
   user = "boeings",
   password = "",
@@ -1115,14 +1375,56 @@ listExistingProjects <- function(
 
 ###############################################################################
 ## (44) createNewProject                                                     ##
-#' @title createNewProject
+#' Add a project to the project description table
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Part C helper for the project web viewer: downloads the project description
+#' table, writes a backup copy, appends a row for a new project and re-uploads
+#' the whole table.
+#'
+#' @param dbname Character. Database name. Default
+#'   `"reference_categories_db_new"`.
+#' @param dbtable Character. Table name. Default `"project_description_table"`.
+#' @param password Character. Password used to download the table. The default
+#'   is the global variable `db.pwd` (evaluated when needed); the upload always
+#'   uses the global `db.pwd`.
+#' @param project_name Character. Name of the new project. Default
+#'   `"G2 Cell Cycle Checkpoint"` is an example value.
+#' @param project_lab Character. Semicolon-delimited lab list, e.g.
+#'   `";Parker;"` (default, example value).
+#' @param project_description Character. Free-text description. The default is
+#'   an example value.
+#' @return The character vector returned by [upload.datatable.to.database()]
+#'   (the ALTER statements used to type the columns).
+#' @details
+#' * Downloads `dbname.dbtable` with [import.db.table.from.db()] (using its
+#'   default user and host), removes `row_names` and duplicate rows.
+#' * Writes a backup to
+#'   `<hpc.mount>Projects/tybulewiczv/edina.schweighoffer/102_VTL_DEV_build_projectView/basedata/<project.code>backupForProjectDescriptionTable.txt`.
+#' * Builds a new row from the function arguments whose names equal the table
+#'   columns (normally `project_name`, `project_lab`, `project_description`) and
+#'   appends it.
+#' * Re-uploads the table with `new.table = TRUE` (drop and recreate).
+#' @section Side effects:
+#'   Reads the global variables `db.pwd`, `hpc.mount`, `project.code`, `host`
+#'   and `db.user`. Writes the backup file described above. Drops and recreates
+#'   `dbname.dbtable`. Prints progress (via the upload function).
+#' @note Requires the global variables `db.pwd`, `hpc.mount`, `project.code`,
+#'   `host` and `db.user`. The backup path is hard-coded to one lab project.
+#' @examples
+#' \dontrun{
+#' listExistingProjects(user = db.user, password = db.pwd, host = host)
+#' createNewProject(
+#'     password = db.pwd,
+#'     project_name = "G2 Cell Cycle Checkpoint",
+#'     project_lab = ";Parker;",
+#'     project_description = "Effect of PKC variants on the G2 checkpoint."
+#' )
+#' }
+#' @seealso [listExistingProjects()], [addProject2ProjectTable()],
+#'   [upload.datatable.to.database()]
+#' @family database functions
 #' @export
-#'
-#'
 createNewProject <- function(
   dbname = "reference_categories_db_new",
   dbtable = "project_description_table",
@@ -1142,6 +1444,7 @@ createNewProject <- function(
     dfProjectTable <- unique(dfProjectTable)
 
     ## Make safety copy ##
+    ## Backup path uses the global variables hpc.mount and project.code
     FN <- paste0(
         hpc.mount,
         "Projects/tybulewiczv/edina.schweighoffer/102_VTL_DEV_build_projectView/basedata/",
@@ -1157,6 +1460,7 @@ createNewProject <- function(
     )
     ## Add new row ##
     cols <- names(dfProjectTable)
+    ## New row from the arguments whose names equal the table columns (get() finds the formals of this function)
     NewRow <- data.frame(t(unlist(sapply(cols, function(x) get(x)))))
 
     if (sum(!(names(NewRow) %in% names(dfProjectTable))) == 0) {
@@ -1166,6 +1470,7 @@ createNewProject <- function(
         )
     }
 
+    ## Re-upload the whole table (drop and recreate); uses the globals host, db.user and db.pwd
     upload.datatable.to.database(
         host = host,
         port = 6008,
@@ -1189,14 +1494,72 @@ createNewProject <- function(
 
 ###############################################################################
 ## (45) List project in projects table                                       ##
-#' @title addProject2ProjectTable
+#' Add an experiment to the project (experiment) table
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Part C helper for the project web viewer: downloads the experiment table,
+#' writes a backup copy, appends a row describing the current experiment and
+#' re-uploads the whole table.
+#'
+#' @param dbname Character. Database the table is uploaded to. Default
+#'   `"reference_categories_db_new"`. The download always uses
+#'   `reference_categories_db_new`.
+#' @param dbtable Character. Table the result is uploaded to. Default
+#'   `"project_db_table"`. The download always uses `project_db_table`.
+#' @param password Character. Password used to download the table. Default is
+#'   the global variable `db.pwd`; the upload always uses the global `db.pwd`.
+#' @param experiment_id Character. Experiment identifier; default is the global
+#'   variable `project_id`.
+#' @param experiment_question Character. Biological question (example default).
+#' @param experiment_description Character. HTML description (example default).
+#' @param experiment_owner Character. Semicolon-delimited owner names (example
+#'   default).
+#' @param experiment_lab Character. Default `";<labname>;"` built from the global
+#'   variable `labname`.
+#' @param experiment_viewers Character. Semicolon-delimited user ids that may
+#'   view the experiment; default built from the global variable `user_ids`.
+#' @param experiment_project Character. Semicolon-delimited project name(s), as
+#'   created with [createNewProject()] (example default).
+#' @param experiment_type Character. Default is the global variable
+#'   `experiment.type`.
+#' @param experiment_details Character. Free text. Default
+#'   `"Experimental details will follow here"`.
+#' @param experiment_x_coordinate Character. Default `";Screen;"`.
+#' @param experiment_x_coordinate_unit Character. Default `"condition"`.
+#' @param experiment_link Character. HTML button linking to
+#'   `../<project_id>/report.php`; the default uses the global `project_id`.
+#' @param experiment_title Character. Default `""`.
+#' @return The character vector returned by [upload.datatable.to.database()]
+#'   (the ALTER statements used to type the columns).
+#' @details
+#' * Downloads `reference_categories_db_new.project_db_table` with
+#'   [import.db.table.from.db()] (default user and host), drops rows with an
+#'   empty `experiment_id` and the `row_names` column.
+#' * Writes a backup to
+#'   `<hpc.mount>Projects/tybulewiczv/edina.schweighoffer/102_VTL_DEV_build_projectView/basedata/<project.code>backupForProjectTable.txt`.
+#' * Builds a new row from the function arguments whose names equal the table
+#'   columns and appends it.
+#' * Re-uploads to `dbname.dbtable` with `new.table = TRUE`.
+#' @section Side effects:
+#'   Reads the global variables `db.pwd`, `project_id`, `labname`, `user_ids`,
+#'   `experiment.type` (through defaults), `hpc.mount`, `project.code`, `host`
+#'   and `db.user`. Writes the backup file. Drops and recreates
+#'   `dbname.dbtable`.
+#' @note Requires several global variables (see Side effects). `dbname` and
+#'   `dbtable` only affect the upload, not the download.
+#' @examples
+#' \dontrun{
+#' addProject2ProjectTable(
+#'     password = db.pwd,
+#'     experiment_id = project_id,
+#'     experiment_project = ";G2 Cell Cycle Checkpoint;",
+#'     experiment_type = "RNA-Seq"
+#' )
+#' }
+#' @seealso [createNewProject()], [listExistingProjects()],
+#'   [upload.datatable.to.database()]
+#' @family database functions
 #' @export
-#'
-#'
 addProject2ProjectTable <- function(
   dbname = "reference_categories_db_new",
   dbtable = "project_db_table",
@@ -1220,6 +1583,7 @@ addProject2ProjectTable <- function(
   experiment_title = ""
 ) {
     # Retrieve list of existing projects
+    ## dbname/dbtable arguments are not used for the download; source table is hard-coded
     dfProjectTable <- import.db.table.from.db(
         dbname = "reference_categories_db_new",
         dbtable = "project_db_table",
@@ -1245,6 +1609,7 @@ addProject2ProjectTable <- function(
     )
     ## Add new row ##
     cols <- names(dfProjectTable)
+    ## New row from the arguments whose names equal the table columns
     NewRow <- data.frame(t(unlist(sapply(cols, function(x) get(x)))))
 
     if (sum(!(names(NewRow) %in% names(dfProjectTable))) == 0) {
@@ -1254,6 +1619,7 @@ addProject2ProjectTable <- function(
         )
     }
 
+    ## Re-upload to dbname.dbtable (drop and recreate); uses the globals host, db.user and db.pwd
     upload.datatable.to.database(
         host = host,
         port = 6008,
@@ -1279,14 +1645,32 @@ addProject2ProjectTable <- function(
 #####################################################
 # (15) Function to list all tables in a database     #
 #####################################################
-#' @title list.db.tables.in.db
+#' List all tables of a MySQL database
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Returns the names of all tables in a MySQL database; used in Part C to check
+#' which tables already exist before uploading.
+#'
+#' @param dbname Character. Database name. Default
+#'   `"reference_categories_db_new"`.
+#' @param user Character. MySQL user. Default `"boeings"`.
+#' @param password Character. MySQL password. Default `""`.
+#' @param host Character. MySQL host. Default `"www.biologic-db.org"` is a legacy
+#'   hard-coded server.
+#' @param port Numeric. MySQL port. Default `6008`.
+#' @return Character vector of table names, sorted.
+#' @details
+#' * Runs `SHOW TABLES` and sorts the first column of the result.
+#' @section Side effects:
+#'   Attaches RMySQL with `library(RMySQL)`. Opens and closes one connection.
+#' @examples
+#' \dontrun{
+#' list.db.tables.in.db(dbname = "project_data_db", user = db.user,
+#'     password = db.pwd, host = host)
+#' }
+#' @seealso [list.db.table.col.names()], [import.db.table.from.db()]
+#' @family database functions
 #' @export
-#'
-#'
 list.db.tables.in.db <- function(dbname = "reference_categories_db_new",
                                  user = "boeings",
                                  password = "",
@@ -1304,14 +1688,34 @@ list.db.tables.in.db <- function(dbname = "reference_categories_db_new",
 #####################################################
 # (16) Function to list all columns in a db table    #
 #####################################################
-#' @title list.db.table.col.names
+#' List the column names of a MySQL table
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Returns the column names of a MySQL table; used in Part C and category
+#' workflows to inspect reference tables.
+#'
+#' @param dbtable Character. Table name. Default `"interpro_categori"`.
+#' @param dbname Character. Database name. Default
+#'   `"reference_categories_db_new"`.
+#' @param user Character. MySQL user. Default `"boeings"`.
+#' @param password Character. MySQL password. Default `""`.
+#' @param host Character. MySQL host. Default `"www.biologic-db.org"` is a legacy
+#'   hard-coded server.
+#' @param port Numeric. MySQL port. Default `6008`.
+#' @return Character vector of column names, sorted alphabetically (not in table
+#'   order).
+#' @details
+#' * Runs `SHOW COLUMNS in dbtable` and sorts the `Field` column.
+#' @section Side effects:
+#'   Attaches RMySQL with `library(RMySQL)`. Opens and closes one connection.
+#' @examples
+#' \dontrun{
+#' list.db.table.col.names(dbtable = "project_db_table", user = db.user,
+#'     password = db.pwd, host = host)
+#' }
+#' @seealso [list.db.tables.in.db()], [import.db.table.from.db()]
+#' @family database functions
 #' @export
-#'
-#'
 list.db.table.col.names <- function(dbtable = "interpro_categori",
                                     dbname = "reference_categories_db_new",
                                     user = "boeings",
@@ -1542,17 +1946,81 @@ list.db.table.col.names <- function(dbtable = "interpro_categori",
 ###############################################################################
 ## Create user and assign privileges                                         ##
 
-#' @title assignDbUsersAndPrivileges
+# Maximum length for maria db username is 16 #
+
+#' Create a read-only MySQL app user and grant table access
 #'
-#' @description This function allows you to express your love for the superior furry animal.
-#' @param agree Do you agree dogs are the best pet? Defaults to TRUE.
-#' @keywords database utils
+#' @description
+#' Single-cell / Shiny app setup step: creates (or reuses) a project-specific
+#' MySQL user for the Shiny viewer, writes its credentials to an access file
+#' `db.txt`, and grants SELECT on the app tables for every allowed client
+#' domain.
+#'
+#' @param accessFilePath Character. Directory (with trailing slash) where
+#'   `db.txt` is read from or written to. Default is the global variable
+#'   `shinyDataPath`.
+#' @param hostDbUrl Character. MySQL server address. Default `"10.27.241.82"` is
+#'   a hard-coded internal IP.
+#' @param port Numeric. MySQL port. Default `6008`.
+#' @param appUserName Character. Name of the app user; truncated to 15
+#'   characters. Default is `"<project_id>_aUser"` built from the global
+#'   variable `project_id`.
+#' @param geneDefault Character or `NULL`. Default gene for the app, written to
+#'   column `default` of `db.txt`; with `NULL` (default) the column is omitted.
+#' @param domains Character vector of MySQL host patterns from which the app user
+#'   may connect. Default: the Crick Shiny server name and the `10.` subnet
+#'   wildcard.
+#' @param dbname Character. Database holding the app tables. Default
+#'   `"prim.data.db"` is a placeholder string that must be replaced.
+#' @param tables Named character vector with elements `coordTb`, `exprTb` and
+#'   `geneTb` (table names). Default built from the global variables
+#'   `PCAdbTableName`, `expDbTable` and `geneTb`.
+#' @param recreateProjectUser Logical. Not used. Default `TRUE`.
+#' @param dbAdminUser Character. Admin user that creates users and grants
+#'   privileges. Default `"boeings"`.
+#' @param dbAdminPwd Character. Admin password. The default `"db.pwd"` is the
+#'   literal string, not the global variable, and must be replaced.
+#' @param dataMode Character. Written to column `dataMode` of `db.txt`; queries
+#'   always use MySQL. Default `"MySQL"`.
+#' @return Invisible `NULL` (value of the final `for` loop). Called for its side
+#'   effects.
+#' @details
+#' * If `<accessFilePath>db.txt` exists, the user name (`id`) and password
+#'   (`id2`) are read from it and no users are created.
+#' * Otherwise a random 8-character password is generated and, for every
+#'   domain, an existing user of that name is dropped and the user is created;
+#'   then `db.txt` is written with columns `type`, `dataMode`, `url`, `id`,
+#'   `id2`, `db`, `coordTb`, `exprTb`, `geneTb`, `default` (if not `NULL`) and
+#'   `port`.
+#' * For every table and domain: `GRANT SELECT on dbname.table TO user@@domain`.
+#' @section Side effects:
+#'   Drops and creates MySQL users, grants privileges. Creates `accessFilePath`
+#'   and writes `db.txt` containing the app password in plain text. Attaches
+#'   RMySQL with `library()` (in the internal helper). Reads the global
+#'   variables `shinyDataPath`, `project_id`, `PCAdbTableName`, `expDbTable` and
+#'   `geneTb` through defaults.
+#' @note When `db.txt` does not exist yet, the `CREATE USER` call passes an
+#'   argument `post` that the internal helper does not accept, so the function
+#'   stops with an "unused argument" error after the user was dropped. Only the
+#'   path with an existing `db.txt` (grants only) completes.
+#' @examples
+#' \dontrun{
+#' assignDbUsersAndPrivileges(
+#'     accessFilePath = "/camp/stp/babs/www/shiny/external/users/boeings/p123/data/connect/",
+#'     hostDbUrl = host,
+#'     appUserName = "p123_aUser",
+#'     geneDefault = "GAPDH",
+#'     dbname = "project_data_db",
+#'     tables = c("coordTb" = "p123_coord", "exprTb" = "p123_expr", "geneTb" = "p123_gene"),
+#'     dbAdminUser = db.user,
+#'     dbAdminPwd = db.pwd
+#' )
+#' }
+#' @seealso [doQuery()], [uploadDbTableInfile()]
+#' @family database functions
 #' @export
 #' @import DBI RMySQL
 #' @import methods
-
-# Maximum length for maria db username is 16 #
-
 assignDbUsersAndPrivileges <- function(
   accessFilePath = shinyDataPath,
   hostDbUrl = "10.27.241.82",
@@ -1572,6 +2040,7 @@ assignDbUsersAndPrivileges <- function(
 
     ############################
     ## Helper function
+    ## Local helper. The default port = port refers to itself, so port must always be passed
     doQuery <- function(user = "db.user",
                         password = "db.upload.pwd",
                         host = "host",
@@ -1603,6 +2072,7 @@ assignDbUsersAndPrivileges <- function(
     }
 
 
+    ## Reuse credentials from an existing access file, otherwise generate a random 8-character password
     if (file.exists(paste0(accessFilePath, "db.txt"))) {
         df <- read.delim(paste0(accessFilePath, "db.txt"), header = T, sep = "\t", stringsAsFactors = F)
         sPwd <- as.vector(df$id2)
@@ -1613,6 +2083,7 @@ assignDbUsersAndPrivileges <- function(
         sPwd <- paste(sample(sPwd, 8), collapse = "")
     }
 
+    ## Users are only (re)created when no access file exists yet
     if (!file.exists(paste0(accessFilePath, "db.txt"))) {
         ## Create user in db
         for (k in 1:length(domains)) {
@@ -1653,6 +2124,7 @@ assignDbUsersAndPrivileges <- function(
                 "';"
             )
 
+            ## 'post' is not an argument of the helper: this call stops with 'unused argument'
             doQuery(
                 user = dbAdminUser,
                 password = dbAdminPwd,
@@ -1697,6 +2169,7 @@ assignDbUsersAndPrivileges <- function(
 
     ###########################################################################
     ## GRANT access to the app user to all relevant tables                   ##
+    ## Grant SELECT on every app table to the app user for every domain
     for (i in 1:length(tables)) {
         for (k in 1:length(domains)) {
             query7 <- paste0(
@@ -1724,16 +2197,70 @@ assignDbUsersAndPrivileges <- function(
 ###############################################################################
 ## Upload datatable infile                                                   ##
 
-#' @title uploadDbTablInfile
+#' Upload a long-format expression table with LOAD DATA LOCAL INFILE
 #'
-#' @description This function allows you to express your love for the superior furry animal.
-#' @param agree Do you agree dogs are the best pet? Defaults to TRUE.
-#' @keywords dogs
+#' @description
+#' Single-cell Part C helper for large expression tables: writes `df.data` to a
+#' temporary CSV file and loads it into a new MySQL table with
+#' `LOAD DATA LOCAL INFILE`, which is much faster than chunked
+#' [upload.datatable.to.database()].
+#'
+#' @param host Character. MySQL host. Default `NULL`.
+#' @param port Numeric. MySQL port. Default `6008`. Not passed to the first two
+#'   queries (see Note).
+#' @param user Character. MySQL user; needs DROP, CREATE, FILE/INSERT, ALTER and
+#'   INDEX privileges. Default `NULL`.
+#' @param password Character. MySQL password. Default `NULL`.
+#' @param prim.data.db Character. Database name. Default `"project.database"` is
+#'   a placeholder.
+#' @param dbTableName Character. Table to create. Default `"rnaseqdbTableName"`
+#'   is a placeholder.
+#' @param df.data data.frame with exactly the four columns `gene`, `cellID`,
+#'   `lg10Expr`, `row_names`, in this order (they are loaded by position). The
+#'   default `"df.data.to.upload"` is a placeholder string.
+#' @param db.col.parameter.list Not used (column types are fixed).
+#' @param new.table Not used; the table is always dropped and recreated.
+#' @param cols2Index Not used; an index is always created on `gene`.
+#' @param indexName Not used.
+#' @param mode Not used; MySQL only.
+#' @param tempFileName Character. Path of the temporary CSV file, relative to the
+#'   working directory. Default `"temp.upload.csv"`.
+#' @return Invisibly, the character string `"Data loaded infile."` (value of the
+#'   final `print()`).
+#' @details
+#' * Writes `df.data` to `tempFileName` with `write.csv(row.names = FALSE)`.
+#' * `DROP TABLE IF EXISTS`, then `CREATE TABLE` with columns `gene`
+#'   VARCHAR(100), `cellID` VARCHAR(100), `lg10Expr` DECIMAL(6,3) and
+#'   `row_names` INT AUTO_INCREMENT PRIMARY KEY.
+#' * `LOAD DATA LOCAL INFILE` (header line skipped), `ADD UNIQUE(row_names)`,
+#'   `CREATE INDEX idx_gene`.
+#' * Deletes the temporary file.
+#' @section Side effects:
+#'   Writes and deletes `tempFileName` in the working directory. Drops and
+#'   recreates `dbTableName`. Attaches RMySQL with `library()` (internal
+#'   helper). Prints progress.
+#' @note The `DROP TABLE` and `CREATE TABLE` calls omit `port`, and the internal
+#'   helper's default `port = port` refers to itself, so these calls fail with a
+#'   "promise already under evaluation" error; the temporary CSV is then left
+#'   behind.
+#' @examples
+#' \dontrun{
+#' uploadDbTableInfile(
+#'     host = host,
+#'     user = db.user,
+#'     password = db.pwd,
+#'     prim.data.db = "project_data_db",
+#'     dbTableName = "p123_sc_expr",
+#'     df.data = dfExpr[, c("gene", "cellID", "lg10Expr", "row_names")],
+#'     tempFileName = "temp.upload.csv"
+#' )
+#' }
+#' @seealso [upload.datatable.to.database()], [doQuery()],
+#'   [assignDbUsersAndPrivileges()]
+#' @family database functions
 #' @export
 #' @import DBI RMySQL
 #' @import methods
-
-
 uploadDbTableInfile <- function(
   host = NULL,
   port = 6008,
@@ -1759,6 +2286,7 @@ uploadDbTableInfile <- function(
 ) {
     ############################
     ## Helper function
+    ## Local helper. The default port = port refers to itself, so port must always be passed
     doQuery <- function(user = "db.user",
                         password = "db.upload.pwd",
                         host = "host",
@@ -1791,6 +2319,7 @@ uploadDbTableInfile <- function(
     ###########################################################################
     ## save table locally for in file upload                                 ##
 
+    ## CSV for LOAD DATA LOCAL INFILE; columns are loaded by position (gene, cellID, lg10Expr, row_names)
     write.csv(df.data, tempFileName, row.names = F)
     rm(df.data)
 
@@ -1801,6 +2330,7 @@ uploadDbTableInfile <- function(
 
     query1 <- paste0("DROP TABLE IF EXISTS ", dbTableName, ";\n")
 
+    ## port is not passed here, so the helper's recursive default port = port fails
     doQuery(
         user = user,
         password = password,
@@ -1897,19 +2427,51 @@ uploadDbTableInfile <- function(
 ###############################################################################
 ## Function createPowerpointPresentation                                     ##
 
-#' @title doQuery
-#' @param user Database username
-#' @param password Database password
-#' @param host Host URL
-#' @param dbname Databasename
-#' @param query Query
-#' @param resOut resOut
-#' @param geneDefault Default gene
-#' @param This can be MySQL or SQLite
+#' Run a single SQL query on a MySQL or SQLite database
+#'
+#' @description
+#' Opens a connection, runs one statement with `DBI::dbGetQuery()`, closes the
+#' connection and optionally returns the result. Used throughout Part C and the
+#' single-cell app setup for ad-hoc statements (CREATE, GRANT, SELECT).
+#'
+#' @param user Character. MySQL user. Default `"db.user"` is a placeholder
+#'   string, not the global variable.
+#' @param password Character. MySQL password. Default `"db.upload.pwd"` is a
+#'   placeholder string.
+#' @param host Character. MySQL host. Default `"host"` is a placeholder string.
+#' @param port Numeric. MySQL port. Default `6008`.
+#' @param dbname Character. Database name (MySQL) or path to the database file
+#'   (SQLite). Default `"primDataDB"` is a placeholder.
+#' @param query Character. The SQL statement. Default `"mysql db query"` is a
+#'   placeholder.
+#' @param resOut Logical. If `TRUE`, return the query result. Default `FALSE`.
+#' @param geneDefault Not used. Default `NULL`.
+#' @param mode Character. `"MySQL"` (default) or `"SQLite"`.
+#' @return If `resOut = TRUE`, the data.frame returned by `DBI::dbGetQuery()`;
+#'   otherwise invisible `NULL`.
+#' @details
+#' * Connects with `RSQLite::SQLite()` if `mode = "SQLite"`, otherwise with
+#'   `RMySQL::MySQL()`.
+#' * Errors are re-thrown as `"Error in <query>."`.
+#' @section Side effects:
+#'   Executes the statement (which may create, drop or alter objects). Opens one
+#'   connection; it is not closed if the query fails.
+#' @examples
+#' \dontrun{
+#' dfRes <- doQuery(
+#'     user = db.user,
+#'     password = db.pwd,
+#'     host = host,
+#'     dbname = "project_data_db",
+#'     query = "SHOW TABLES;",
+#'     resOut = TRUE
+#' )
+#' }
+#' @seealso [upload.datatable.to.database()], [assignDbUsersAndPrivileges()]
+#' @family database functions
 #' @import RMySQL
 #' @import DBI
 #' @import RSQLite
-#' @return Res
 #' @export
 doQuery <- function(
   user = "db.user",
@@ -1924,6 +2486,7 @@ doQuery <- function(
   mode = "MySQL"
 ) {
     # library(RMySQL)
+    ## mode selects the DBI driver
     if (mode == "SQLite") {
         dbDB <- DBI::dbConnect(
             drv = RSQLite::SQLite(),
@@ -1940,6 +2503,7 @@ doQuery <- function(
         )
     }
 
+    ## Re-throw query errors with the query text; the connection is not closed in that case
     tryCatch(res <- DBI::dbGetQuery(dbDB, query), error = function(c) {
         c$message <- stop(paste0("Error in ", query, "."))
     })

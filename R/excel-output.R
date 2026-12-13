@@ -1,14 +1,58 @@
 ## End of function                                                           ##
 ###############################################################################
 
-#' @title A method
+#' Write the differential expression result table as text and Excel files
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Part B output step: exports the gene-level result table stored in a bioLOGIC
+#' object (`databaseTable` slot) as a tab-delimited text file and an Excel
+#' workbook, and writes an additional MetaCore input file (gene id plus logFC /
+#' padj columns of all contrasts).
+#'
+#' @param obj A `bioLOGIC` object. Uses the slots `databaseTable` (needs
+#'   `count_cut_off` and `contrast_<i>_...` columns), `dfDesign` (columns
+#'   starting with `comp_` define the number of contrasts) and `parameterList`
+#'   (`geneIDcolumn`, `primaryAlignmentGeneID`, `outputDir`, `project_id`).
+#' @param metaCoreCountFilter Numeric. Rows with `count_cut_off` below this value
+#'   are excluded from the MetaCore table. Default `1`.
+#' @param customOutputCols Character vector of columns to export instead of the
+#'   default selection, or `NULL` (default).
+#' @param addedOutputCols Character vector of columns appended to the selection,
+#'   or `NULL` (default).
+#' @return Invisibly, the character string printed at the end (value of
+#'   `print()`). Called for its side effects.
+#' @details
+#' * Default column selection: gene id column, primary alignment gene id,
+#'   `gene_description`, `gene_type`, all `contrast_*`, `norm_counts_*`,
+#'   `raw_counts_*` columns, `count_cut_off`, `CoVar`; columns that do not
+#'   exist are dropped and duplicate rows removed.
+#' * In the column names, `norm_counts_` and `contrast_<i>_`
+#'   (i = 1 .. number of `comp_` columns) are removed.
+#' * MetaCore table: rows with `count_cut_off >= metaCoreCountFilter`; gene id
+#'   column plus `contrast_*` columns without `stat` and `lg10p` columns.
+#' @section Side effects:
+#'   Writes four files to `parameterList$outputDir`:
+#'   `<project_id>.result.table.txt`, `<project_id>.result.table.xlsx`,
+#'   `<project_id>.metacore.input.file.txt` and
+#'   `<project_id>.metacore.input.file.xlsx` (overwritten if present). Prints a
+#'   completion message.
+#' @note The MetaCore `.xlsx` file contains the full result table, not the
+#'   MetaCore selection written to the `.txt` file. If no `contrast_` column
+#'   contains `stat` (or `lg10p`), the MetaCore selection loses all contrast
+#'   columns.
+#' @examples
+#' \dontrun{
+#' createAndFormatExcelOutputFiles(
+#'     obj = Obio,
+#'     metaCoreCountFilter = 1,
+#'     customOutputCols = NULL,
+#'     addedOutputCols = NULL
+#' )
+#' }
+#' @seealso [createExcelWorkbook()], [excel()]
+#' @family Excel output functions
 #' @import openxlsx
 #' @export
-#'
 createAndFormatExcelOutputFiles <- function(
   obj,
   metaCoreCountFilter = 1,
@@ -40,6 +84,7 @@ createAndFormatExcelOutputFiles <- function(
         )
     }
 
+    ## Keep only the requested columns that exist in databaseTable
     outCols <- outCols[outCols %in% names(obj@databaseTable)]
 
     dfOutput <- unique(obj@databaseTable[, outCols])
@@ -48,6 +93,7 @@ createAndFormatExcelOutputFiles <- function(
     names(dfOutput) <- gsub("norm_counts_", "", names(dfOutput))
     comparisons <- names(obj@dfDesign)[grep("comp_", names(obj@dfDesign))]
 
+    ## Strip contrast_<i>_ prefixes, i = 1 .. number of comp_ columns in dfDesign
     for (i in 1:length(comparisons)) {
         names(dfOutput) <- gsub(
             paste0("contrast_", i, "_"),
@@ -104,6 +150,7 @@ createAndFormatExcelOutputFiles <- function(
 
     ## select padj and logFC columns only ##
     sel.vec <- names(df.metacore)[grep("contrast_", names(df.metacore))]
+    ## If nothing matches, x[-integer(0)] drops ALL columns
     sel.vec <- sel.vec[-grep("stat", sel.vec)]
     sel.vec <- sel.vec[-grep("lg10p", sel.vec)]
     ## Remove contrast_x_ prefix > remove front 11 characters
@@ -143,6 +190,7 @@ createAndFormatExcelOutputFiles <- function(
         fontColour = "white"
     )
 
+    ## Writes dfOutput (full result table), not df.metacore, to the metacore workbook
     openxlsx::writeData(wb, 1, dfOutput, startRow = 1, startCol = 1, headerStyle = hs1)
 
     openxlsx::saveWorkbook(
@@ -201,15 +249,33 @@ createAndFormatExcelOutputFiles <- function(
 ## Open data frame in Excel                                                  ##
 
 ## Function written by Daniel Cook ##
-#' @title excel
+#' Open a data frame in Microsoft Excel (macOS)
 #'
-#' @description Method description
-#' @param agree TBD
-#' @keywords TBD
+#' @description
+#' Interactive convenience function (written by Daniel Cook): writes a data frame
+#' to a temporary CSV file and opens it in Microsoft Excel with the macOS `open`
+#' command. Not used by the pipeline templates.
+#'
+#' @param df data.frame (or object coercible by `write.csv()`) to display. The
+#'   expression passed is used to name the temporary file.
+#' @return Invisibly, the exit status of the `system()` call (integer).
+#' @details
+#' * File name: `<tempdir()>/<make.names(expression)>.<5 random letters>.csv`.
+#' * The CSV is written with row names.
+#' @section Side effects:
+#'   Writes a CSV file to `tempdir()` and runs the shell command
+#'   `open -a 'Microsoft Excel' <file>`. Uses the random number generator.
+#' @note Works only on macOS with Excel installed. The file path is not quoted
+#'   in the shell command, so a `tempdir()` containing spaces fails.
+#' @examples
+#' \dontrun{
+#' excel(cars)
+#' }
+#' @seealso [createExcelWorkbook()]
+#' @family Excel output functions
 #' @export
-#'
-#'
 excel <- function(df) {
+    ## Temporary CSV named after the argument expression plus 5 random letters; opened via the macOS 'open' command
     f <- paste0(tempdir(), "/", make.names(deparse(substitute(df))), ".", paste0(sample(letters)[1:5], collapse = ""), ".csv")
     write.csv(df, f)
     system(sprintf("open -a 'Microsoft Excel' %s", f))
@@ -222,27 +288,53 @@ excel <- function(df) {
 ## Create Exel Workbook                                                      ##
 
 
-#' @title createExcelWorkbook
+#' Write a list of data frames to one Excel workbook
 #'
-#' @description This function creates an Excel workbook from a list with
-#' data.frames. Each item of the list will become a sheet in the Excel
-#' output file
-#' @param excelList A list of dataframes
-#' @param outPutFN A output filepath/filename
+#' @description
+#' Generic output helper used in Part B and the single-cell templates: every
+#' element of a named list becomes one worksheet of an `.xlsx` file, with a
+#' bold header row and frozen first row.
+#'
+#' @param excelList Named list of data.frames (or objects coercible with
+#'   `data.frame()`). Names become sheet names and are truncated to 32
+#'   characters.
+#' @param outPutFN Character. Output file path. Default `"result.table.xlsx"`
+#'   (in the working directory). An existing file is overwritten.
+#' @return Invisibly, the character string printed at the end (value of
+#'   `print()`). Called for its side effects.
+#' @details
+#' * Names are truncated to 32 characters.
+#' * For each element: `addWorksheet()`, `freezePane(firstActiveRow = 2)`,
+#'   `writeData()` with a white-on-black bold header style.
+#' * The workbook is saved with `saveWorkbook(overwrite = TRUE)`.
+#' @section Side effects:
+#'   Writes `outPutFN`. Prints a completion message.
+#' @note Excel allows at most 31 characters in sheet names, so a 32-character
+#'   name may be rejected by openxlsx. If two names are identical after
+#'   truncation, the de-duplication branch fails (it calls an undefined function
+#'   `lenght`). The list must be named.
+#' @examples
+#' \dontrun{
+#' createExcelWorkbook(
+#'     excelList = list("DGE_results" = dfResults, "Design" = Obio@@dfDesign),
+#'     outPutFN = paste0(Obio@@parameterList$outputDir, "p123.result.tables.xlsx")
+#' )
+#' }
+#' @seealso [createAndFormatExcelOutputFiles()], [excel()]
+#' @family Excel output functions
 #' @import openxlsx
 #' @export
-#'
-
-
 createExcelWorkbook <- function(
   excelList,
   outPutFN = "result.table.xlsx"
 ) {
     ## Check if all names are less than 32 characters ##
+    ## Excel allows 31 characters in sheet names; 32 are kept here
     names(excelList) <- sapply(names(excelList), function(x) substr(x, 1, 32))
 
     ## Make sure all entries are unique - particularly after shortening ##
     if (length(unique(names(excelList))) != length(names(excelList))) {
+        ## This branch fails: 'lenght' (next line) is not a function
         names(excelList) <- sapply(names(excelList), function(x) substr(names(excelList), 1, 29))
         names(excelList) <- paste(names(excelList), "_", 1:lenght(names(excelList)))
     }
