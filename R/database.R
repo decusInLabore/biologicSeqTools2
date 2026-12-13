@@ -652,19 +652,26 @@ upload.datatable.to.database <- function(
 
     totalRows <- nrow(df.data)
 
+    ## The remaining rows are tracked as an index vector. The chunks are the same
+    ## as when the remaining rows were copied into a new data frame after every
+    ## chunk, without copying the whole table iter times.
+    rowIdx <- seq_len(nrow(df.data))
     for (i in 1:iter) {
-        if (nrow(df.data) > increment) {
+        if (length(rowIdx) > increment) {
             limit <- increment
         } else {
-            limit <- nrow(df.data)
+            limit <- length(rowIdx)
         }
-        ## Take the next chunk and drop it from df.data (copies the remaining rows each time)
-        df.temp <- df.data[1:limit, ]
-        df.data <- df.data[(increment + 1):nrow(df.data), ]
+        ## Take the next chunk
+        df.temp <- df.data[rowIdx[1:limit], ]
+        rowIdx <- rowIdx[(increment + 1):length(rowIdx)]
 
         uploaded <- FALSE
-        ## Retry this chunk until it succeeds; errors are printed and retried indefinitely
+        nTry <- 0
+        ## Retry this chunk on error (with back-off); stop after 10 failed attempts
+        ## instead of retrying a persistent error forever
         while (!uploaded) {
+            nTry <- nTry + 1
             tryCatch(
                 {
                     biologicSeqTools2::killDbConnections()
@@ -703,6 +710,10 @@ upload.datatable.to.database <- function(
                 },
                 error = function(e) {
                     cat("Upload errror :", conditionMessage(e), "\n")
+                    if (nTry >= 10) {
+                        stop("Upload of ", dbTableName, " failed after 10 attempts: ", conditionMessage(e), call. = FALSE)
+                    }
+                    Sys.sleep(min(2^(nTry - 1), 30))
                 }
             )
         }
@@ -799,6 +810,8 @@ upload.datatable.to.database <- function(
 
         ###############################################################################
         ## Characterize and define secondary database columns                        ##
+        ## initialised so that a first column class without matching columns does not fail
+        alteration.string <- NULL
         for (i in 1:length(db.col.parameter.list)) {
             descriptor <- names(db.col.parameter.list[i])
             cols.in.class <-
@@ -1019,6 +1032,7 @@ import.db.table.from.db <- function(dbtable = "interpro_categori",
     ## Silence warnings during download; restored at the end (not on error)
     oldw <- getOption("warn")
     options(warn = -1)
+    on.exit(options(warn = oldw), add = TRUE)
 
 
     ## End helper function ##
@@ -1055,6 +1069,12 @@ import.db.table.from.db <- function(dbtable = "interpro_categori",
             print(paste0("Expected: ", nrows.to.download, ". Downloaded: ", nrow(df.data), ". "))
             print(paste0("Download failed for the ", i, " time. Try again..."))
             i <- i + 1
+            ## A table with duplicate rows can never match COUNT(*) with SELECT DISTINCT:
+            ## stop after 10 attempts instead of downloading forever.
+            if (i > 10) {
+                stop("Download of ", dbtable, " incomplete after 10 attempts (", nrow(df.data),
+                     " distinct rows, ", nrows.to.download, " expected); the table may contain duplicate rows.", call. = FALSE)
+            }
         }
     }
     options(warn = oldw)
@@ -2124,12 +2144,11 @@ assignDbUsersAndPrivileges <- function(
                 "';"
             )
 
-            ## 'post' is not an argument of the helper: this call stops with 'unused argument'
             doQuery(
                 user = dbAdminUser,
                 password = dbAdminPwd,
                 host = hostDbUrl,
-                post = port,
+                port = port,
                 dbname = dbname,
                 query = query1,
                 # existingAccessFileName = existingAccessFileName
@@ -2330,11 +2349,11 @@ uploadDbTableInfile <- function(
 
     query1 <- paste0("DROP TABLE IF EXISTS ", dbTableName, ";\n")
 
-    ## port is not passed here, so the helper's recursive default port = port fails
     doQuery(
         user = user,
         password = password,
         host = host,
+        port = port,
         dbname = prim.data.db,
         query = query1,
         # existingAccessFileName = existingAccessFileName

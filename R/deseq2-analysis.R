@@ -267,9 +267,9 @@ setGeneric(
             library(DESeq2)
             ## rlog is slow for many samples; VST is used above 50 samples
             if (length(unique(obj@dfDesign$sample.id)) > 50) {
-                rld <- DESeq2::varianceStabilizingTransformation(obj@ObjDds)
+                rld <- .bstTransform(obj@ObjDds, "vst")
             } else {
-                rld <- DESeq2::rlog(obj@ObjDds)
+                rld <- .bstTransform(obj@ObjDds, "rlog")
             }
 
             #########################################################################
@@ -387,9 +387,9 @@ setGeneric(
             library(limma)
 
             if (length(unique(obj@dfDesign$sample.id)) > 50) {
-                mPCA <- removeBatchEffect(assay(DESeq2::varianceStabilizingTransformation(obj@ObjDds)), obj@ObjDds$replicate)
+                mPCA <- removeBatchEffect(assay(.bstTransform(obj@ObjDds, "vst")), obj@ObjDds$replicate)
             } else {
-                mPCA <- removeBatchEffect(assay(rlog(obj@ObjDds)), obj@ObjDds$replicate)
+                mPCA <- removeBatchEffect(assay(.bstTransform(obj@ObjDds, "rlog")), obj@ObjDds$replicate)
             }
 
 
@@ -398,9 +398,9 @@ setGeneric(
             # rld <- rlog(ddsPCA, blind=FALSE)
         } else {
             if (length(unique(obj@dfDesign$sample.id)) > 50) {
-                rld <- DESeq2::varianceStabilizingTransformation(obj@ObjDds)
+                rld <- .bstTransform(obj@ObjDds, "vst")
             } else {
-                rld <- rlog(obj@ObjDds)
+                rld <- .bstTransform(obj@ObjDds, "rlog")
             }
 
             ## Row variance of transformed counts; top Ntop4pca genes are used unless pcaSelectionVec is given
@@ -500,25 +500,26 @@ setGeneric(
                                          dfBase = "dfBase",
                                          primary.alignment.gene.id = "primary.alignment.gene.id") {
             ## One lm() per gene: PC score ~ gene expression across samples; rows grown with rbind()
+            resRows <- vector("list", ncol(dfBase))
             for (i in 1:ncol(dfBase)) {
                 corVar <- names(dfBase)[i]
                 regression_formula <- as.formula(paste0("pcaGenes$x[,", lmFitDim, "]~", corVar))
                 fit <- lm(regression_formula, data = dfBase)
-                # summary(fit)
-                p.value <- summary(fit)$coefficients[corVar, "Pr(>|t|)"]
-                estimate <- summary(fit)$coefficients[corVar, "Estimate"]
-                intercept <- summary(fit)$coefficients[grep("Intercept", row.names(summary(fit)$coefficients)), "Estimate"]
-                rsquared <- summary(fit)$r.squared
+                ## summary() is computed once per fit (it was evaluated four times)
+                sumFit <- summary(fit)
+                p.value <- sumFit$coefficients[corVar, "Pr(>|t|)"]
+                estimate <- sumFit$coefficients[corVar, "Estimate"]
+                intercept <- sumFit$coefficients[grep("Intercept", row.names(sumFit$coefficients)), "Estimate"]
+                rsquared <- sumFit$r.squared
 
                 new.row <- data.frame(p.value, estimate, intercept, rsquared)
 
                 row.names(new.row) <- corVar
-                if (i != 1) {
-                    dfRes <- rbind(dfRes, new.row)
-                } else {
-                    dfRes <- new.row
-                }
+                ## rows are collected in a list and bound once after the loop
+                ## (growing dfRes with rbind() copied it on every iteration)
+                resRows[[i]] <- new.row
             }
+            dfRes <- do.call(rbind, resRows)
 
             dfRes <- dfRes[order(dfRes$p.value, decreasing = FALSE), ]
             dfRes[["padj"]] <- p.adjust(dfRes$p.value, method = "BH")
@@ -668,9 +669,9 @@ setGeneric(
         designColSelector <- unique(c(designColSelector, "sample.id"))
 
         if (length(unique(obj@dfDesign$sample.id)) > 50) {
-            rld <- DESeq2::varianceStabilizingTransformation(obj@ObjDds)
+            rld <- .bstTransform(obj@ObjDds, "vst")
         } else {
-            rld <- rlog(obj@ObjDds)
+            rld <- .bstTransform(obj@ObjDds, "rlog")
         }
         rv <- rowVars(assay(rld))
 
@@ -1490,7 +1491,9 @@ setGeneric(
         ###########################################################################
         ## Begin DEseq2 block                                                    ##
         if (nrow(dfDGE) > 0) {
-            for (i in 1:nrow(dfDGE)) {
+            ## Each comparison is an independent DESeq2 fit: the fits run in parallel when
+            ## several cores are available (see .bstCores) and are merged below in the original order.
+            resList <- .bstLapply(seq_len(nrow(dfDGE)), function(i) {
                 designFormula <- as.formula(as.vector(dfDGE[i, "model"]))
                 ## Extra design variables from the model formula (split at '+' and ':')
                 addCols <- as.vector(dfDGE[i, "model"])
@@ -1809,8 +1812,13 @@ setGeneric(
                 ###############################################################
 
 
-                ## Add to result array ##
-                ## Accumulate models; after the outer merge missing values (also padj) become 0
+                res
+            }, parallel = !isTRUE(obj@parameterList$parallelProcessing))
+
+            ## Add to result array ##
+            ## Accumulate models; after the outer merge missing values (also padj) become 0
+            for (i in 1:nrow(dfDGE)) {
+                res <- resList[[i]]
                 if (nrow(obj@DEseq2contrastTable) == 0) {
                     obj@DEseq2contrastTable <- res
                 } else {
@@ -1894,7 +1902,9 @@ setGeneric(
         dfDGE <- dfDGE[dfDGE$test == "LRT", ]
 
         if (nrow(dfDGE) > 0) {
-            for (i in 1:nrow(dfDGE)) {
+            ## Each comparison is an independent DESeq2 fit: the fits run in parallel when
+            ## several cores are available (see .bstCores) and are merged below in the original order.
+            resList <- .bstLapply(seq_len(nrow(dfDGE)), function(i) {
                 designFormula <- as.formula(as.vector(dfDGE[i, "model"]))
                 addCols <- as.vector(dfDGE[i, "model"])
                 ## Split at '+' only: interaction terms (a:b) stay unsplit and fail the column selection below
@@ -2051,8 +2061,13 @@ setGeneric(
                 ## Done                                                      ##
                 ###############################################################
 
-                ## Add to result array ##
-                ## Accumulate LRT results; after the outer merge missing values become 0
+                res
+            }, parallel = !isTRUE(obj@parameterList$parallelProcessing))
+
+            ## Add to result array ##
+            ## Accumulate LRT results; after the outer merge missing values become 0
+            for (i in 1:nrow(dfDGE)) {
+                res <- resList[[i]]
                 if (nrow(obj@DEseq2LRTtable) == 0) {
                     obj@DEseq2LRTtable <- res
                 } else {
@@ -2764,9 +2779,9 @@ do.differential.expression.analyis <- function(
         if (doPCA) {
             ## NB: obj is not defined in this function
             if (length(unique(obj@dfDesign$sample.id)) > 50) {
-                rld <- DESeq2::varianceStabilizingTransformation(obj@ObjDds)
+                rld <- .bstTransform(obj@ObjDds, "vst")
             } else {
-                rld <- rlog(obj@ObjDds)
+                rld <- .bstTransform(obj@ObjDds, "rlog")
             }
 
             fn <- paste(plotOutputDir, "PCA_plot.", comparisons[i], ".png", sep = "")

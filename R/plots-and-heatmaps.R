@@ -164,9 +164,9 @@ setGeneric(
 
         ## vst for > 50 samples, rlog otherwise (rlog is slow on large designs) ##
         if (length(unique(obj@dfDesign$sample.id)) > 50) {
-            rld <- DESeq2::varianceStabilizingTransformation(obj@ObjDds)
+            rld <- .bstTransform(obj@ObjDds, "vst")
         } else {
-            rld <- rlog(obj@ObjDds)
+            rld <- .bstTransform(obj@ObjDds, "rlog")
         }
 
         rv <- rowVars(assay(rld))

@@ -274,7 +274,7 @@ create.gmt.file.from.ref.data.table <- function(
   port = 6008,
   dbname = "reference_categories_db_new",
   dataTable = "st_lab_categories",
-  pwd = "Saturday08",
+  pwd,
   user = "boeings",
   gene.id.column = "hgnc_symbol"
 ) {
@@ -964,6 +964,12 @@ add2labCatSelectionDBtable <- function(
   ref.gene.vec.id = "hgnc_symbol",
   cat_views = NA
 ) {
+    ## The gene universe is read from a variable named relevant.genes (set by the house
+    ## templates). If no such variable exists, use reference.gene.vector instead of failing.
+    if (!exists("relevant.genes")) {
+        relevant.genes <- reference.gene.vector
+    }
+
     sel.vec <- c(
         "cat_name",
         "cat_id",
@@ -1607,8 +1613,11 @@ add.category.to.lab.reference.table.hs <- function(
     }
 
     uploaded <- FALSE
-    ## Retries until success; a persistent error (e.g. a quote in cat_name) loops forever.
+    nTry <- 0
+    ## Retry on error (with back-off); stop after 10 failed attempts instead of
+    ## retrying a persistent error (e.g. a quote in cat_name) forever.
     while (!uploaded) {
+        nTry <- nTry + 1
         tryCatch(
             {
                 killDbConnections()
@@ -1657,6 +1666,10 @@ add.category.to.lab.reference.table.hs <- function(
             },
             error = function(e) {
                 cat("Upload errror :", conditionMessage(e), "\n")
+                if (nTry >= 10) {
+                    stop("Upload of category '", cat_name, "' failed after 10 attempts: ", conditionMessage(e), call. = FALSE)
+                }
+                Sys.sleep(min(2^(nTry - 1), 30))
             }
         )
     }

@@ -2539,6 +2539,9 @@ createSRAdownloadScript <- function(
   fastqDir = "./"
 ) {
     ## Everything cat() below goes into <sra.id.vector>.sra.download.instructions.sh in the working directory.
+    nSink <- sink.number()
+    ## close the script file if the function fails before its own sink()
+    on.exit(if (sink.number() > nSink) sink(), add = TRUE)
     sink(paste0(sra.id.vector, ".sra.download.instructions.sh"))
     cat("#!/bin/sh")
     cat("\n")
@@ -2932,7 +2935,10 @@ setGeneric(
     def = function(obj # ,
                    # scriptVecSlot = "scriptVec"
     ) {
-        ## NB: reads the global object Obio, not the obj argument.
+        ## Reads an object named Obio (as in the house templates); if none exists, obj is used.
+        if (!exists("Obio")) {
+            Obio <- obj
+        }
         scriptVec <- as.vector(Obio@scriptVec)
 
         sink("script.txt")

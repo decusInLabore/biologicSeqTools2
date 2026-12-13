@@ -212,7 +212,29 @@ datatable.to.website.ptm <- function(
     ## Create heatmap parameters and default selections                      ##
 
     # Data preprocessing accoring to selection #
-    if (heatmap.preprocessing == "lg2") {
+    ## The row-wise loops below are kept only for a table without rows (where
+    ## 1:nrow() iterates over 1 and 0); otherwise the same arithmetic runs on whole
+    ## columns. This gives bit-identical values: the same mean() of the same non-zero
+    ## values per row, and the same element-wise division and log2().
+    if (nrow(df.lg2.row.avg.table) > 0 && heatmap.preprocessing %in% c("lg2", "lg2.row.avg")) {
+        if (heatmap.preprocessing == "lg2") {
+            df.lg2.row.avg.table[] <- lapply(df.lg2.row.avg.table, log2)
+        } else {
+            ## Row means of the non-zero lg2_avg values (0 if a row has none)
+            mRows <- as.matrix(df.lg2.row.avg.table[, grep("lg2_avg", names(df.lg2.row.avg.table))])
+            row_means <- rep(0, nrow(df.lg2.row.avg.table))
+            for (i in seq_len(nrow(mRows))) {
+                temp.row <- mRows[i, ]
+                temp.row <- temp.row[temp.row != 0]
+                if (length(temp.row) > 0) {
+                    row_means[i] <- mean(temp.row)
+                }
+            }
+            # Avoid devison by 0
+            row_means[row_means == 0] <- 0.001
+            df.lg2.row.avg.table[] <- lapply(df.lg2.row.avg.table, function(x) log2(x / row_means))
+        }
+    } else if (heatmap.preprocessing == "lg2") {
         for (i in 1:nrow(df.lg2.row.avg.table)) {
             df.lg2.row.avg.table[i, ] <- log2(df.lg2.row.avg.table[i, ])
         }
@@ -790,6 +812,12 @@ createSettingsFile <- function(
 
     if (count.sample.colors[1] == "" | is.na(count.sample.colors[1])) {
         count.sample.colors <- rainbow(length(sample.order))
+    }
+
+    ## Colours are taken from a variable named sample.colors (set by the house templates).
+    ## If no such variable exists, use count.sample.colors instead of failing.
+    if (!exists("sample.colors")) {
+        sample.colors <- count.sample.colors
     }
 
     if (sample.names[1] == "" | is.na(sample.names[1])) {
@@ -1500,6 +1528,12 @@ createSettingsJSON <- function(
         count.sample.colors <- rainbow(length(sample.order))
     }
 
+    ## Colours are taken from a variable named sample.colors (set by the house templates).
+    ## If no such variable exists, use count.sample.colors instead of failing.
+    if (!exists("sample.colors")) {
+        sample.colors <- count.sample.colors
+    }
+
     if (sample.names[1] == "" | is.na(sample.names[1])) {
         sample.names <- gsub("norm_counts_", "", sample.order)
         sample.names <- gsub("__", "_", sample.names)
@@ -1833,6 +1867,12 @@ createSeuratSettingsFile <- function(
   pcaDbTable = NULL,
   pointer = "Gene Symbol:"
 ) {
+    ## data_db_name is read from a variable named primDataDB (set by the house templates).
+    ## If no such variable exists, use the prim.data.db argument instead of failing.
+    if (!exists("primDataDB")) {
+        primDataDB <- prim.data.db
+    }
+
     ## Resolve "" defaults; database.table is not an argument and is looked up in the calling/global environment
     if (sample.order[1] == "" | is.na(sample.order[1])) {
         sample.order <- sort(names(database.table)[grep("norm_counts_", names(database.table))])
@@ -1840,6 +1880,12 @@ createSeuratSettingsFile <- function(
 
     if (count.sample.colors[1] == "" | is.na(count.sample.colors[1])) {
         count.sample.colors <- rainbow(length(sample.order))
+    }
+
+    ## Colours are taken from a variable named sample.colors (set by the house templates).
+    ## If no such variable exists, use count.sample.colors instead of failing.
+    if (!exists("sample.colors")) {
+        sample.colors <- count.sample.colors
     }
 
     if (sample.names[1] == "" | is.na(sample.names[1])) {
@@ -2286,7 +2332,7 @@ create.website.parameters <- function(
   plate.view.column.vec = NA,
   cat.seletion.table.vec = c(
       "reference_categories_db_new",
-      "cat_selection_default",
+      "cat_selection_default"
   ),
   localhost = "localhost",
   createOutputFile = TRUE
@@ -2317,25 +2363,8 @@ create.website.parameters <- function(
     ## Create start.ini.php#########                                           ##
     #############################################################################
 
-    # sink(file = "start.ini.php")
-    # cat('<?php');cat("\n"); cat("\n");
-    # cat(paste0('$host ="',localhost,'";'));cat("\n");
-    # cat('$user = "logincheck";');cat("\n");
-    # cat('$pwd = "O2ktmuTHqx7V";');cat("\n");
-    # cat('$location = "search.result.php";');cat("\n");
-    # cat(paste('$lab_id = "', lab_id,'";', sep=""));cat("\n");
-    # cat(paste('$project_id = "', project_id,'";', sep=""));cat("\n");
-    # #Create user array
-    # user.array = '$user_id_array = array('
-    # for (i in 1:length(user_ids)){
-    #   user.array = paste(user.array, '"',user_ids[i], '", ', sep="")
-    # }
-    #
-    # user.array = substr(user.array, 1, nchar(user.array)-2)
-    # user.array = paste(user.array, ');', sep="")
-    # cat(user.array);cat("\n"); cat("\n");
-    # cat('?>');cat("\n"); cat("\n");
-    # sink()
+    ## (An inactive, commented-out start.ini.php writer was removed here: it contained
+    ## database credentials. It never ran; behaviour is unchanged.)
 
     ## Done with start ini                                                     ##
     #############################################################################

@@ -9,7 +9,7 @@ create.gmt.file.from.ref.data.table(
   port = 6008,
   dbname = "reference_categories_db_new",
   dataTable = "st_lab_categories",
-  pwd = "Saturday08",
+  pwd,
   user = "boeings",
   gene.id.column = "hgnc_symbol"
 )

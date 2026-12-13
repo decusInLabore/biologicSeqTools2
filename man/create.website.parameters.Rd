@@ -46,7 +46,7 @@ create.website.parameters(
   plot.selection.strings = NA,
   plate.view.db.table = NA,
   plate.view.column.vec = NA,
-  cat.seletion.table.vec = c("reference_categories_db_new", "cat_selection_default", ),
+  cat.seletion.table.vec = c("reference_categories_db_new", "cat_selection_default"),
   localhost = "localhost",
   createOutputFile = TRUE
 )
