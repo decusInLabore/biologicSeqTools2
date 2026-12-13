@@ -1,4 +1,3 @@
-
 ## Done creating dds base object and norm counts table                       ##
 ###############################################################################
 
@@ -11,16 +10,14 @@
 #'
 #'
 setGeneric(
-    name="createPCAloadingPlots",
-    def=function(
-        obj
-    ) {
+    name = "createPCAloadingPlots",
+    def = function(obj) {
         library(ggplot2)
-        contrast_P_lg10p_PCA <- names(obj@dfPCAgenes)[grep("contrast_P_lg10p_PCA",names(obj@dfPCAgenes))]
-        plotTask <- gsub("contrast_P_lg10p_", "", contrast_P_lg10p_PCA )
+        contrast_P_lg10p_PCA <- names(obj@dfPCAgenes)[grep("contrast_P_lg10p_PCA", names(obj@dfPCAgenes))]
+        plotTask <- gsub("contrast_P_lg10p_", "", contrast_P_lg10p_PCA)
 
-        dfAnno <- unique(obj@dfGeneAnnotation[,c(obj@parameterList$primaryAlignmentGeneID, obj@parameterList$geneIDcolumn)])
-        dfAnno <- dfAnno[dfAnno[,obj@parameterList$primaryAlignmentGeneID] %in% obj@dfPCAgenes[,obj@parameterList$primaryAlignmentGeneID],]
+        dfAnno <- unique(obj@dfGeneAnnotation[, c(obj@parameterList$primaryAlignmentGeneID, obj@parameterList$geneIDcolumn)])
+        dfAnno <- dfAnno[dfAnno[, obj@parameterList$primaryAlignmentGeneID] %in% obj@dfPCAgenes[, obj@parameterList$primaryAlignmentGeneID], ]
 
         dfPlot <- merge(
             obj@dfPCAgenes,
@@ -30,46 +27,47 @@ setGeneric(
             all = TRUE
         )
         dfPlot[is.na(dfPlot)] <- ""
-        dfPlot[dfPlot[,obj@parameterList$geneIDcolumn] == "", obj@parameterList$geneIDcolumn] <- dfPlot[dfPlot[,obj@parameterList$geneIDcolumn] == "", obj@parameterList$primaryAlignmentGeneID]
+        dfPlot[dfPlot[, obj@parameterList$geneIDcolumn] == "", obj@parameterList$geneIDcolumn] <- dfPlot[dfPlot[, obj@parameterList$geneIDcolumn] == "", obj@parameterList$primaryAlignmentGeneID]
 
-        for (i in 1:length(plotTask)){
+        for (i in 1:length(plotTask)) {
             plotName <- paste0(plotTask[i], "_PCA_fitting")
-            cols <- c(obj@parameterList$geneIDcolumn, names(dfPlot)[grep(paste0(plotTask[i],"$"), names(dfPlot))])
-            dfPlotSel <- unique(dfPlot[,cols])
+            cols <- c(obj@parameterList$geneIDcolumn, names(dfPlot)[grep(paste0(plotTask[i], "$"), names(dfPlot))])
+            dfPlotSel <- unique(dfPlot[, cols])
             names(dfPlotSel) <- gsub(plotTask[i], "PCA", names(dfPlotSel))
-            dfPlotSel <- dfPlotSel[order(dfPlotSel$r2_PCA, decreasing = TRUE),]
+            dfPlotSel <- dfPlotSel[order(dfPlotSel$r2_PCA, decreasing = TRUE), ]
 
 
-            tryCatch({
-                obj@plotCollection[[plotName]] <- ggplot(
-                    data=dfPlotSel,
-                    aes(
-                        x=contrast_P_PCA_estimatePCA,
-                        y=contrast_P_lg10p_PCA,
-                        size = r2_PCA,
-                        alpha = I(r2_PCA)
-                    )) + geom_point(
-                    )  + labs(title = plotTask[i] ,x = "Estimate", y = "-log10(padjust)"
-                ) +  theme(
-                    axis.text.y   = element_text(size=8),
-                    axis.text.x   = element_text(size=8),
-                    axis.title.y  = element_text(size=8),
-                    axis.title.x  = element_text(size=8),
-                    axis.line = element_line(colour = "black"),
-                    panel.border = element_rect(colour = "black", fill=NA, size=1),
-                    plot.title = element_text(hjust = 0.5, size = 12)
-                )
-            },
-            error = function(c) "Plot error",
-            warning = function(c) "warning",
-            message = function(c) "message"
+            tryCatch(
+                {
+                    obj@plotCollection[[plotName]] <- ggplot(
+                        data = dfPlotSel,
+                        aes(
+                            x = contrast_P_PCA_estimatePCA,
+                            y = contrast_P_lg10p_PCA,
+                            size = r2_PCA,
+                            alpha = I(r2_PCA)
+                        )
+                    ) +
+                        geom_point() +
+                        labs(title = plotTask[i], x = "Estimate", y = "-log10(padjust)") +
+                        theme(
+                            axis.text.y = element_text(size = 8),
+                            axis.text.x = element_text(size = 8),
+                            axis.title.y = element_text(size = 8),
+                            axis.title.x = element_text(size = 8),
+                            axis.line = element_line(colour = "black"),
+                            panel.border = element_rect(colour = "black", fill = NA, size = 1),
+                            plot.title = element_text(hjust = 0.5, size = 12)
+                        )
+                },
+                error = function(c) "Plot error",
+                warning = function(c) "warning",
+                message = function(c) "message"
             )
         }
         return(obj)
-
     }
 )
-
 
 
 ## Done creating estimation variation                                    ##
@@ -86,12 +84,10 @@ setGeneric(
 #'
 #'
 setGeneric(
-    name="createSampleDendrogram",
-    def=function(
-        obj,
-        Ntop4pca = 500,
-        plotname = "dendrogram"
-    ) {
+    name = "createSampleDendrogram",
+    def = function(obj,
+                   Ntop4pca = 500,
+                   plotname = "dendrogram") {
         library(ggdendro)
         ###########################################################################
         ## Create dendrogram                                                     ##
@@ -107,9 +103,9 @@ setGeneric(
 
         normCounts <- (assay(rld)[select, ])
 
-        c <- cor(as.matrix(normCounts), method="pearson")
-        d <- as.dist(1-c)
-        hr <- hclust(d, method = "ward.D", members=NULL)
+        c <- cor(as.matrix(normCounts), method = "pearson")
+        d <- as.dist(1 - c)
+        hr <- hclust(d, method = "ward.D", members = NULL)
 
         # tryCatch({
         # obj@plotCollection[[plotname]] <- ggdendrogram(
@@ -136,9 +132,7 @@ setGeneric(
 
 
         return(obj)
-
-        }
-
+    }
 )
 
 
@@ -157,15 +151,14 @@ setGeneric(
 #'
 #'
 selectHeatmapGenes <- function(
-    dfData = "df.summary",
-    selCol = "logFC",
-    cutOff = 0.75,
-    pSelCol = "padj",
-    pCutOff = 1,
-    zeroOneCol = "logFC_cut_off",
-    geneID = "hgnc_symbol"
-
-){
+  dfData = "df.summary",
+  selCol = "logFC",
+  cutOff = 0.75,
+  pSelCol = "padj",
+  pCutOff = 1,
+  zeroOneCol = "logFC_cut_off",
+  geneID = "hgnc_symbol"
+) {
     dfData[[zeroOneCol]] <- 0
     cols <- names(dfData)[grep(selCol, names(dfData))]
     pCols <- names(dfData)[grep(pSelCol, names(dfData))]
@@ -175,35 +168,33 @@ selectHeatmapGenes <- function(
         cols <- cols[-pos]
     }
 
-    for (i in 1:length(cols)){
-
-        if (pCutOff ==1){
+    for (i in 1:length(cols)) {
+        if (pCutOff == 1) {
             dfData[, zeroOneCol] <- ifelse(
-                ((dfData[,cols[i]] > cutOff) | (dfData[,cols[i]] < -1*cutOff)),
-                dfData[, zeroOneCol]+ 1,
-                dfData[, zeroOneCol]+ 0
+                ((dfData[, cols[i]] > cutOff) | (dfData[, cols[i]] < -1 * cutOff)),
+                dfData[, zeroOneCol] + 1,
+                dfData[, zeroOneCol] + 0
             )
         } else {
             dfData[, zeroOneCol] <- ifelse(
-                ((((dfData[,cols[i]] > cutOff) | (dfData[,cols[i]] < -1*cutOff))) &
-                     (dfData[,pCols[i]] < pCutOff)),
-                dfData[, zeroOneCol]+ 1,
-                dfData[, zeroOneCol]+ 0
+                ((((dfData[, cols[i]] > cutOff) | (dfData[, cols[i]] < -1 * cutOff))) &
+                    (dfData[, pCols[i]] < pCutOff)),
+                dfData[, zeroOneCol] + 1,
+                dfData[, zeroOneCol] + 0
             )
         }
     }
 
-    dfData[dfData[,zeroOneCol] > 1,zeroOneCol] <- 1
+    dfData[dfData[, zeroOneCol] > 1, zeroOneCol] <- 1
 
     count <- nrow(
-            unique(dfData[dfData[, zeroOneCol] > 0, c(zeroOneCol, geneID)])
-        )
+        unique(dfData[dfData[, zeroOneCol] > 0, c(zeroOneCol, geneID)])
+    )
 
 
     print(paste0(count, " genes selected."))
 
     return(dfData)
-
 }
 
 ## End of function (46)                                                      ##
@@ -223,17 +214,17 @@ selectHeatmapGenes <- function(
 #'
 #'
 make.hm <- function(
-    m.df1,
-    filename = "heatmap",
-    k.number = 10,
-    n.colors = 1000,
-    hclust.method = "complete",
-    dist.method = "euclidean",
-    main = "",
-    Colv = TRUE,
-    showRowNames = FALSE,
-    showColNames = TRUE,
-    plotSeparationLines = FALSE
+  m.df1,
+  filename = "heatmap",
+  k.number = 10,
+  n.colors = 1000,
+  hclust.method = "complete",
+  dist.method = "euclidean",
+  main = "",
+  Colv = TRUE,
+  showRowNames = FALSE,
+  showColNames = TRUE,
+  plotSeparationLines = FALSE
 ) {
     library(RColorBrewer)
     library(gplots)
@@ -250,19 +241,19 @@ make.hm <- function(
 
     nofclust.height <- length(unique(as.vector(clusters)))
 
-    a = max(abs(m.df1))
+    a <- max(abs(m.df1))
 
-    breaks = seq((-1 * a), a, length.out = n.colors)
+    breaks <- seq((-1 * a), a, length.out = n.colors)
 
 
     ## Retired 20180228 ##
-    #hmcols <- colorRampPalette(c("blue", "white", "red"))(n = (length(breaks) - 1))
+    # hmcols <- colorRampPalette(c("blue", "white", "red"))(n = (length(breaks) - 1))
     ## Start New:
     # blueWhiteRedVec <- rev(
     #    colorRampPalette(brewer.pal(9, "RdBu"))(3)
     # )
 
-    blueWhiteRedVec <- c("#3060cf", "#fffbbc","#c4463a")
+    blueWhiteRedVec <- c("#3060cf", "#fffbbc", "#c4463a")
 
     hmcols <- colorRampPalette(
         blueWhiteRedVec
@@ -270,7 +261,7 @@ make.hm <- function(
 
     selcol <- colorRampPalette(brewer.pal(12, "Set3"))
     selcol2 <- colorRampPalette(brewer.pal(9, "Set1"))
-    clustcol.height = selcol2(nofclust.height)
+    clustcol.height <- selcol2(nofclust.height)
 
     # if (filename != ""){
     #     pdf(
@@ -283,27 +274,27 @@ make.hm <- function(
     # }
     pdf("temp.pdf")
 
-    if (showRowNames){
-        labRowVec = row.names(m.df1)
+    if (showRowNames) {
+        labRowVec <- row.names(m.df1)
     } else {
-        labRowVec = rep("", nrow(m.df1))
+        labRowVec <- rep("", nrow(m.df1))
     }
 
-    if (showColNames){
-        labColVec = colnames(m.df1)
+    if (showColNames) {
+        labColVec <- colnames(m.df1)
     } else {
-        labColVec = rep("", length(colnames(m.df1)))
+        labColVec <- rep("", length(colnames(m.df1)))
     }
 
     if (plotSeparationLines) {
-        colsep = c(0: ncol(m.df1))
-        rowsep = c(0: nrow(m.df1))
+        colsep <- c(0:ncol(m.df1))
+        rowsep <- c(0:nrow(m.df1))
     } else {
-        colsep = c(0, ncol(m.df1))
-        rowsep = c(0, nrow(m.df1))
+        colsep <- c(0, ncol(m.df1))
+        rowsep <- c(0, nrow(m.df1))
     }
 
-    hm = heatmap.2(
+    hm <- heatmap.2(
         m.df1,
         trace = "none",
         dendrogram = "both",
@@ -332,20 +323,21 @@ make.hm <- function(
     # if (filename != ""){
     #     dev.off()
     # }
-    #dev.off()
-    if (file.exists("temp.pdf")){
+    # dev.off()
+    if (file.exists("temp.pdf")) {
         unlink("temp.pdf")
     }
 
-    sorted = m.df1[
+    sorted <- m.df1[
         match(
             rev(
-                labels(hm$rowDendrogram)),
+                labels(hm$rowDendrogram)
+            ),
             rownames(m.df1)
         ),
-        ]
+    ]
 
-    sorted = sorted[, hm$colInd]
+    sorted <- sorted[, hm$colInd]
     # if (filename != ""){
     #     pdf(paste(filename, "colorkey.pdf", sep = "."))
     # }
@@ -356,9 +348,9 @@ make.hm <- function(
     # if (filename != ""){
     #     dev.off()
     # }
-    df.res = list(sorted = sorted, clusters = clusters)
+    df.res <- list(sorted = sorted, clusters = clusters)
     return(df.res)
-    #return(clusters)
+    # return(clusters)
 }
 ##                                                                           ##
 ###############################################################################
@@ -376,20 +368,20 @@ make.hm <- function(
 #' @export
 #'
 #'
-DotPlotSB <- function (
-    object,
-    assay = NULL,
-    features,
-    cols = c("lightgrey", "blue"),
-    col.min = -2.5,
-    col.max = 2.5,
-    dot.min = 0,
-    dot.scale = 6,
-    group.by = NULL,
-    split.by = NULL,
-    scale.by = "radius",
-    scale.min = NA,
-    scale.max = NA
+DotPlotSB <- function(
+  object,
+  assay = NULL,
+  features,
+  cols = c("lightgrey", "blue"),
+  col.min = -2.5,
+  col.max = 2.5,
+  dot.min = 0,
+  dot.scale = 6,
+  group.by = NULL,
+  split.by = NULL,
+  scale.by = "radius",
+  scale.min = NA,
+  scale.max = NA
 ) {
     assay <- assay %||% DefaultAssay(object = object)
     DefaultAssay(object = object) <- assay
@@ -404,7 +396,6 @@ DotPlotSB <- function (
         object = object,
         vars = features
     )
-
 
 
     data.features$id <- if (is.null(x = group.by)) {
@@ -430,8 +421,10 @@ DotPlotSB <- function (
         names(x = cols) <- unique(x = splits)
         data.features$id <- paste(data.features$id, splits, sep = "_")
         unique.splits <- unique(x = splits)
-        id.levels <- paste0(rep(x = id.levels, each = length(x = unique.splits)),
-                            "_", rep(x = unique(x = splits), times = length(x = id.levels)))
+        id.levels <- paste0(
+            rep(x = id.levels, each = length(x = unique.splits)),
+            "_", rep(x = unique(x = splits), times = length(x = id.levels))
+        )
     }
 
     PercentAbove <- function(x, threshold) {
@@ -456,7 +449,7 @@ DotPlotSB <- function (
                 FUN = PercentAbove,
                 threshold = 0
             )
-        return(list(avg.exp = avg.exp, pct.exp = pct.exp))
+            return(list(avg.exp = avg.exp, pct.exp = pct.exp))
         }
     )
 
@@ -475,8 +468,8 @@ DotPlotSB <- function (
     row.names(dfClust) <- dfClust$id
     dfClust$id <- NULL
 
-    if (ncol(dfClust) >=2){
-        dfDist <- hclust(d=dist(t(dfClust)), method = "ward.D2")
+    if (ncol(dfClust) >= 2) {
+        dfDist <- hclust(d = dist(t(dfClust)), method = "ward.D2")
         orderVec <- names(dfClust)[dfDist$order]
     } else {
         orderVec <- names(dfClust)
@@ -496,7 +489,7 @@ DotPlotSB <- function (
                 min = col.min,
                 max = col.max
             )
-        return(data.use)
+            return(data.use)
         }
     )
 
@@ -504,8 +497,10 @@ DotPlotSB <- function (
 
     if (!is.null(x = split.by)) {
         avg.exp.scaled <- as.numeric(
-            x = cut(x = avg.exp.scaled,
-            breaks = 20)
+            x = cut(
+                x = avg.exp.scaled,
+                breaks = 20
+            )
         )
     }
 
@@ -547,7 +542,7 @@ DotPlotSB <- function (
     theme_set(theme_bw())
 
     data.plot$features.plot <- factor(data.plot$features.plot, levels = orderVec)
-    if (is.factor(object@meta.data$clusterName)){
+    if (is.factor(object@meta.data$clusterName)) {
         levels <- levels(object@meta.data$clusterName)
     } else {
         levels <- unique(object@meta.data$clusterName)
@@ -558,27 +553,31 @@ DotPlotSB <- function (
     data.plot <- na.omit(data.plot)
 
     plot <- ggplot(
-        data=data.plot, aes_string(x= "id", y="features.plot")
-    ) +  theme(
-        axis.text.y   = element_text(size=8),
-        axis.text.x   = element_text(size=8,angle = 45, vjust = 1, hjust = 1),
-        axis.title.y  = element_blank(),
-        axis.title.x  = element_blank(),
-        panel.border = element_rect(colour = "black", fill=NA, size=1),
-        plot.title = element_text(hjust = 0.5, size = 12),
-        legend.position="bottom"
-    ) + geom_point(
-        aes_string(size = "pct.exp",color = color.by)
-    #) + coord_fixed(
-    ) + guides(size = guide_legend(title = "Perc Expr")
-    ) + labs(
-        x = ifelse(test = is.null(x = split.by),
-                   yes = "Identity", no = "Split Identity"),
-        y = "Features"
-    )
+        data = data.plot, aes_string(x = "id", y = "features.plot")
+    ) +
+        theme(
+            axis.text.y = element_text(size = 8),
+            axis.text.x = element_text(size = 8, angle = 45, vjust = 1, hjust = 1),
+            axis.title.y = element_blank(),
+            axis.title.x = element_blank(),
+            panel.border = element_rect(colour = "black", fill = NA, size = 1),
+            plot.title = element_text(hjust = 0.5, size = 12),
+            legend.position = "bottom"
+        ) +
+        geom_point(
+            aes_string(size = "pct.exp", color = color.by)
+            # ) + coord_fixed(
+        ) +
+        guides(size = guide_legend(title = "Perc Expr")) +
+        labs(
+            x = ifelse(test = is.null(x = split.by),
+                yes = "Identity", no = "Split Identity"
+            ),
+            y = "Features"
+        )
 
-    if (nrow(data.plot) > 10){
-        plot <- plot + theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+    if (nrow(data.plot) > 10) {
+        plot <- plot + theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
     }
 
     if (!is.null(x = split.by)) {
@@ -614,16 +613,14 @@ DotPlotSB <- function (
 #'
 #'
 setGeneric(
-    name="profileCluster",
-    def=function(
-        # Input gmt file with categories to test: dfGmt
-        # Output: table with enrichments
-        obj = "Obio",
-        markerList = "residualClusterMarkers",
-        gmtList = "clusterProfilerGMTList",
-        nTop = 10,
-        pvalueCutoff = 0.5
-    ) {
+    name = "profileCluster",
+    def = function( # Input gmt file with categories to test: dfGmt
+                   # Output: table with enrichments
+                   obj = "Obio",
+                   markerList = "residualClusterMarkers",
+                   gmtList = "clusterProfilerGMTList",
+                   nTop = 10,
+                   pvalueCutoff = 0.5) {
         library(clusterProfiler)
         library(ggplot2)
         library(tidyr)
@@ -634,7 +631,7 @@ setGeneric(
             queryGS <- Obio@parameterList$geneIDcolumn
         }
 
-        if (Obio@parameterList$host == "10.27.241.234"){
+        if (Obio@parameterList$host == "10.27.241.234") {
             urlString <- "biologic.thecrick.org"
         } else {
             urlString <- "biologic.crick.ac.uk"
@@ -658,28 +655,28 @@ setGeneric(
         enrCols <- hue_pal()(length(gmtList))
         names(enrCols) <- names(gmtList)
 
-        for (i in 1:length(markerList)){
+        for (i in 1:length(markerList)) {
             geneVec <- markerList[[i]][2:length(markerList)]
             geneVec <- geneVec[geneVec != ""]
             geneVec <- geneVec[!is.na(geneVec)]
             first <- TRUE
 
-            if (length(geneVec) > 0){
-                for (j in 1:length(gmtList)){
+            if (length(geneVec) > 0) {
+                for (j in 1:length(gmtList)) {
                     egmt <- data.frame(
                         enricher(
                             geneVec,
-                            TERM2GENE=gmtList[[j]],
+                            TERM2GENE = gmtList[[j]],
                             pvalueCutoff = pvalueCutoff
                         )
                     )
 
 
-                    if (!is.null(egmt)){
-                        if (nrow(egmt) > 0){
-                            egmt[["Collection"]] <- substr(names(gmtList)[j], 1,10)
+                    if (!is.null(egmt)) {
+                        if (nrow(egmt) > 0) {
+                            egmt[["Collection"]] <- substr(names(gmtList)[j], 1, 10)
                         }
-                        if (first){
+                        if (first) {
                             dfTempEnriched <- egmt
                             first <- FALSE
                         } else {
@@ -688,36 +685,34 @@ setGeneric(
                                 egmt
                             )
                         }
-
                     }
                 }
             }
 
 
-            if (!first & nrow(dfTempEnriched > 0)){
-                dfTempEnriched <- dfTempEnriched[order(dfTempEnriched$p.adjust, decreasing=F),]
+            if (!first & nrow(dfTempEnriched > 0)) {
+                dfTempEnriched <- dfTempEnriched[order(dfTempEnriched$p.adjust, decreasing = F), ]
                 catEnrichmentList[[names(markerList)[i]]] <- dfTempEnriched
             }
             print(paste0(names(markerList)[i], " done."))
         }
 
 
-
         ## Make the plots ##
         plotList <- list()
         chnkVec <- as.vector(NULL, mode = "character")
-        for (i in 1:length(catEnrichmentList)){
+        for (i in 1:length(catEnrichmentList)) {
             catName <- names(catEnrichmentList)[i]
             catNameString <- gsub("__", "_", names(catEnrichmentList)[i])
 
             dfEnr <- catEnrichmentList[[i]]
-            dfEnr[["lg10p"]] <- -1*log10(dfEnr$p.adjust)
-            dfEnr <- unique(dfEnr[,c("ID", "lg10p", "Collection")])
+            dfEnr[["lg10p"]] <- -1 * log10(dfEnr$p.adjust)
+            dfEnr <- unique(dfEnr[, c("ID", "lg10p", "Collection")])
             dfEnr[["Cluster"]] <- catNameString
 
-            dfEnr <- dfEnr[order(dfEnr$lg10p, decreasing = T),]
+            dfEnr <- dfEnr[order(dfEnr$lg10p, decreasing = T), ]
 
-            if (i ==1){
+            if (i == 1) {
                 dfResTable <- dfEnr
             } else {
                 dfResTable <- rbind(
@@ -726,13 +721,13 @@ setGeneric(
                 )
             }
 
-            if (nTop > nrow(dfEnr)){
+            if (nTop > nrow(dfEnr)) {
                 tempSel <- nrow(dfEnr)
             } else {
                 tempSel <- nTop
             }
             dfEnr <- dfEnr[1:tempSel, ]
-            dfEnr <- dfEnr[order(dfEnr$lg10p, decreasing = F),]
+            dfEnr <- dfEnr[order(dfEnr$lg10p, decreasing = F), ]
             dfEnr$ID <- substr(dfEnr$ID, 1, 40)
             dfEnr$ID <- factor(dfEnr$ID, levels = unique(dfEnr$ID))
             tag <- paste0("Cell_Types_", names(catEnrichmentList)[i])
@@ -740,22 +735,24 @@ setGeneric(
             tempPlotCols <- plotCols[unique(dfEnr$Collection)]
 
             plotList[[tag]] <- ggplot(
-                data=dfEnr, aes(x= ID, y=lg10p, fill=Collection)
-            ) + geom_hline(yintercept = c(-1*log10(0.05)), color = "black", size=0.5, lty=2
-            ) + geom_bar(stat="identity", colour="black"
-            ) + coord_flip()   + scale_fill_manual("CatType",values = enrCols) +  theme(
-                axis.text.y   = element_text(size=8),
-                axis.text.x   = element_text(size=8),
-                axis.title.y  = element_text(size=8),
-                axis.title.x  = element_text(size=8),
-                axis.line = element_line(colour = "black"),
-                panel.border = element_rect(colour = "black", fill=NA, size=1),
-                plot.title = element_text(hjust = 0.5, size = 12)
-            ) + labs(title = paste0(gsub("__", "_", tag)," enriched genes") ,y = "-log10(padj)", x = ""
-            ) + geom_hline(yintercept = 0, color = "black", size=0.5
-            ) + theme_bw()
-
-
+                data = dfEnr, aes(x = ID, y = lg10p, fill = Collection)
+            ) +
+                geom_hline(yintercept = c(-1 * log10(0.05)), color = "black", size = 0.5, lty = 2) +
+                geom_bar(stat = "identity", colour = "black") +
+                coord_flip() +
+                scale_fill_manual("CatType", values = enrCols) +
+                theme(
+                    axis.text.y = element_text(size = 8),
+                    axis.text.x = element_text(size = 8),
+                    axis.title.y = element_text(size = 8),
+                    axis.title.x = element_text(size = 8),
+                    axis.line = element_line(colour = "black"),
+                    panel.border = element_rect(colour = "black", fill = NA, size = 1),
+                    plot.title = element_text(hjust = 0.5, size = 12)
+                ) +
+                labs(title = paste0(gsub("__", "_", tag), " enriched genes"), y = "-log10(padj)", x = "") +
+                geom_hline(yintercept = 0, color = "black", size = 0.5) +
+                theme_bw()
 
 
             ## Save to file ##
@@ -769,26 +766,26 @@ setGeneric(
             dev.off()
 
             link <- paste0(
-                '<a href="https://', urlString, '/',
+                '<a href="https://', urlString, "/",
                 obj@parameterList$project_id,
                 '/category-view?category_type=Cell Type Signatures" target="_blank">CategoryView > Cell Signatures</a>'
             )
 
             ## Create R markdown chunk ##
             figLegend <- paste0(
-                '**Figure ',
+                "**Figure ",
                 figureCount,
-                '**: Enrichment analysis of cluster gene signatures to infer the cluster cell type. ',
-                'Download a pdf of this figure <a href="',FNrel,'" target="_blank">here</a>. To view these gene sets in the context of your data, go to ',link,' and find these categories using the search box.'
+                "**: Enrichment analysis of cluster gene signatures to infer the cluster cell type. ",
+                'Download a pdf of this figure <a href="', FNrel, '" target="_blank">here</a>. To view these gene sets in the context of your data, go to ', link, " and find these categories using the search box."
             )
             figureCount <- figureCount + 1
 
             NewChnk <- paste0(
                 "#### ", gsub("__", "_", tag),
                 "\n```{r enrichr_", tag, ", results='asis', echo=F, eval=TRUE, warning=FALSE, fig.cap='",
-                figLegend,"'}\n",
+                figLegend, "'}\n",
                 "\n",
-                "\n print(plotList[['",tag,"']])",
+                "\n print(plotList[['", tag, "']])",
                 "\n cat(  '\n')",
                 "\n\n\n```\n"
             )
@@ -804,4 +801,5 @@ setGeneric(
             "dfResTable" = dfResTable
         )
         return(returnList)
-    })
+    }
+)

@@ -10,14 +10,14 @@
 #' @export
 #'
 createAndFormatExcelOutputFiles <- function(
-    obj,
-    metaCoreCountFilter = 1,
-    customOutputCols = NULL,
-    addedOutputCols = NULL
-){
+  obj,
+  metaCoreCountFilter = 1,
+  customOutputCols = NULL,
+  addedOutputCols = NULL
+) {
     ###############################################################################
     ## Create Excel output table                                                 ##
-    if (length(customOutputCols) > 0){
+    if (length(customOutputCols) > 0) {
         outCols <- customOutputCols
     } else {
         outCols <- c(
@@ -33,7 +33,7 @@ createAndFormatExcelOutputFiles <- function(
         )
     }
 
-    if (length(addedOutputCols) > 0){
+    if (length(addedOutputCols) > 0) {
         outCols <- c(
             outCols,
             addedOutputCols
@@ -42,13 +42,13 @@ createAndFormatExcelOutputFiles <- function(
 
     outCols <- outCols[outCols %in% names(obj@databaseTable)]
 
-    dfOutput <- unique(obj@databaseTable[,outCols])
+    dfOutput <- unique(obj@databaseTable[, outCols])
 
     ## Rename columns ##
     names(dfOutput) <- gsub("norm_counts_", "", names(dfOutput))
     comparisons <- names(obj@dfDesign)[grep("comp_", names(obj@dfDesign))]
 
-    for (i in 1:length(comparisons)){
+    for (i in 1:length(comparisons)) {
         names(dfOutput) <- gsub(
             paste0("contrast_", i, "_"),
             "",
@@ -57,25 +57,25 @@ createAndFormatExcelOutputFiles <- function(
     }
 
 
-    outPutFN <- paste0(obj@parameterList$outputDir, obj@parameterList$project_id,".result.table.txt")
+    outPutFN <- paste0(obj@parameterList$outputDir, obj@parameterList$project_id, ".result.table.txt")
 
     write.table(
         dfOutput,
         outPutFN,
         row.names = FALSE,
-        sep="\t"
+        sep = "\t"
     )
 
     ## Create Excel file ##
-    #library(openxlsx)
+    # library(openxlsx)
 
     wb <- openxlsx::createWorkbook()
     sheet <- substr(paste0(obj@parameterList$project_id, "_full_DGE_result_list"), 1, 30)
     addWorksheet(wb, sheet)
-    freezePane(wb, sheet ,  firstActiveRow = 2)
+    freezePane(wb, sheet, firstActiveRow = 2)
 
     ## Filter is inactivated, as it does not appear to be compatible with the current version of Excel
-    #addFilter(wb, 1, row = 1, cols = 1:ncol(dfOutput))
+    # addFilter(wb, 1, row = 1, cols = 1:ncol(dfOutput))
 
     ## Style headers ##
     hs1 <- openxlsx::createStyle(
@@ -89,7 +89,7 @@ createAndFormatExcelOutputFiles <- function(
 
     openxlsx::saveWorkbook(
         wb,
-        gsub(".txt", ".xlsx", outPutFN) ,
+        gsub(".txt", ".xlsx", outPutFN),
         overwrite = TRUE
     )
 
@@ -100,7 +100,7 @@ createAndFormatExcelOutputFiles <- function(
     ## Create metacore table                                                     ##
 
     ## Apply minimal filtering ##
-    df.metacore <- obj@databaseTable[obj@databaseTable$count_cut_off >= metaCoreCountFilter,]
+    df.metacore <- obj@databaseTable[obj@databaseTable$count_cut_off >= metaCoreCountFilter, ]
 
     ## select padj and logFC columns only ##
     sel.vec <- names(df.metacore)[grep("contrast_", names(df.metacore))]
@@ -108,11 +108,11 @@ createAndFormatExcelOutputFiles <- function(
     sel.vec <- sel.vec[-grep("lg10p", sel.vec)]
     ## Remove contrast_x_ prefix > remove front 11 characters
     sel.vec <- append(obj@parameterList$geneIDcolumn, sel.vec)
-    df.metacore <- unique(df.metacore[,sel.vec])
+    df.metacore <- unique(df.metacore[, sel.vec])
 
     ## Remove contrast_x_ tag from column labels ##
     comparisons <- names(obj@dfDesign)[grep("comp_", names(obj@dfDesign))]
-    for (i in 1:length(comparisons)){
+    for (i in 1:length(comparisons)) {
         names(df.metacore) <- gsub(
             paste0("contrast_", i, "_"),
             "",
@@ -120,13 +120,13 @@ createAndFormatExcelOutputFiles <- function(
         )
     }
 
-    outPutFN <- paste0(obj@parameterList$outputDir, obj@parameterList$project_id,".metacore.input.file.txt")
+    outPutFN <- paste0(obj@parameterList$outputDir, obj@parameterList$project_id, ".metacore.input.file.txt")
 
     write.table(
         df.metacore,
         outPutFN,
         row.names = FALSE,
-        sep="\t"
+        sep = "\t"
     )
 
     wb <- openxlsx::createWorkbook()
@@ -147,7 +147,7 @@ createAndFormatExcelOutputFiles <- function(
 
     openxlsx::saveWorkbook(
         wb,
-        gsub(".txt", ".xlsx", outPutFN) ,
+        gsub(".txt", ".xlsx", outPutFN),
         overwrite = TRUE
     )
 
@@ -159,19 +159,19 @@ createAndFormatExcelOutputFiles <- function(
     ## Metacore analysis                                                         ##
 
     ## Open file in excel and save as metacore.input.file.xls (2003)
-    #print("Perform enrichment analysis by subsetting data to logFC cut off: 1, padj 0.05")
+    # print("Perform enrichment analysis by subsetting data to logFC cut off: 1, padj 0.05")
     ## Select Workflows & Reports
     ## Select Enrichment analysis
     ## Set threshold: Threshold 1 p-value 0.05 direction both
     ## Run analysis
     ## If necessary, repeat with lower theshold
     ## If successful hit Get report button and safe as
-    #print(paste0(project.code, ".metacore.results.enrichment.analysis.xls"))
+    # print(paste0(project.code, ".metacore.results.enrichment.analysis.xls"))
 
     ## Next do transcription factor target analysis ##
     ## Select One-click Analysis > Transcription Factors
     ## Set FDR threshold to 0.05
-    #print(paste0("Export result table as: ", project.code, ".metacore.TF.analysis.", "logFC_nonAligned_vs_aligned"))
+    # print(paste0("Export result table as: ", project.code, ".metacore.TF.analysis.", "logFC_nonAligned_vs_aligned"))
 
     ## Save results as p111.metacore.result.
 
@@ -210,9 +210,9 @@ createAndFormatExcelOutputFiles <- function(
 #'
 #'
 excel <- function(df) {
-    f <- paste0(tempdir(),'/', make.names(deparse(substitute(df))),'.',paste0(sample(letters)[1:5],collapse=""), '.csv')
-    write.csv(df,f)
-    system(sprintf("open -a 'Microsoft Excel' %s",f))
+    f <- paste0(tempdir(), "/", make.names(deparse(substitute(df))), ".", paste0(sample(letters)[1:5], collapse = ""), ".csv")
+    write.csv(df, f)
+    system(sprintf("open -a 'Microsoft Excel' %s", f))
 }
 
 ##                                                                           ##
@@ -235,16 +235,15 @@ excel <- function(df) {
 
 
 createExcelWorkbook <- function(
-    excelList,
-    outPutFN = "result.table.xlsx"
-){
-
+  excelList,
+  outPutFN = "result.table.xlsx"
+) {
     ## Check if all names are less than 32 characters ##
     names(excelList) <- sapply(names(excelList), function(x) substr(x, 1, 32))
 
     ## Make sure all entries are unique - particularly after shortening ##
-    if (length(unique(names(excelList))) != length(names(excelList))){
-        names(excelList) <- sapply(names(excelList), function(x) substr(names(excelList),1, 29))
+    if (length(unique(names(excelList))) != length(names(excelList))) {
+        names(excelList) <- sapply(names(excelList), function(x) substr(names(excelList), 1, 29))
         names(excelList) <- paste(names(excelList), "_", 1:lenght(names(excelList)))
     }
 
@@ -259,18 +258,17 @@ createExcelWorkbook <- function(
         textDecoration = "Bold"
     )
 
-    for (i in 1:length(excelList)){
+    for (i in 1:length(excelList)) {
         sheet <- names(excelList)[i]
         dfOutput <- data.frame(excelList[[i]])
         openxlsx::addWorksheet(wb, sheet)
-        openxlsx::freezePane(wb, sheet ,  firstActiveRow = 2)
+        openxlsx::freezePane(wb, sheet, firstActiveRow = 2)
         openxlsx::writeData(wb, sheet = sheet, dfOutput, startRow = 1, startCol = 1, headerStyle = hs1)
-
     }
 
     openxlsx::saveWorkbook(
         wb,
-        outPutFN ,
+        outPutFN,
         overwrite = TRUE
     )
 

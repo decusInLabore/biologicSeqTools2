@@ -72,15 +72,11 @@ setClass(
         DEseq2LRTtable = "data.frame",
         enrichmentList = "list",
         dataTableList = "list"
-
     )
 )
 
 ## Done Defining class bioLOGIC                                              ##
 ###############################################################################
-
-
-
 
 
 ###############################################################################
@@ -95,8 +91,8 @@ setClass(
 
 
 setGeneric(
-    name="add2vec",
-    def=function(obj, slot_name, value) {
-        `slot<-`(obj,slot_name,value=c(slot(obj,slot_name),value))
+    name = "add2vec",
+    def = function(obj, slot_name, value) {
+        `slot<-`(obj, slot_name, value = c(slot(obj, slot_name), value))
     }
 )

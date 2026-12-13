@@ -1,4 +1,3 @@
-
 ## Add to script vector                                                      ##
 ###############################################################################
 
@@ -11,20 +10,19 @@
 #' @export
 
 setGeneric(
-    name="setMountingPoint",
-    def=function(obj) {
-        if (dir.exists("/Volumes/babs/working/boeings/")){
+    name = "setMountingPoint",
+    def = function(obj) {
+        if (dir.exists("/Volumes/babs/working/boeings/")) {
             hpcMount <- "/Volumes/babs/working/boeings/"
-        } else if (dir.exists("Y:/working/boeings/")){
+        } else if (dir.exists("Y:/working/boeings/")) {
             hpcMount <- "Y:/working/boeings/"
-        } else if (dir.exists("/camp/stp/babs/working/boeings/")){
+        } else if (dir.exists("/camp/stp/babs/working/boeings/")) {
             hpcMount <- "/camp/stp/babs/working/boeings/"
         } else {
             hpcMount <- ""
         }
 
         obj@parameterList$hpcMount <- hpcMount
-
 
 
         return(obj)
@@ -45,8 +43,8 @@ setGeneric(
 #' @export
 
 setGeneric(
-    name="setAnalysisPaths",
-    def=function(obj) {
+    name = "setAnalysisPaths",
+    def = function(obj) {
         obj@parameterList$AlignSampleDir <- paste0(obj@parameterList$workdir, "RSEM/Ensembl")
         obj@parameterList$AlignOutputEnsDir <- paste0(obj@parameterList$workdir, "RSEM/Ensembl/")
         obj@parameterList$FASTQCdir <- paste0(obj@parameterList$workdir, "FASTQC/")
@@ -70,13 +68,13 @@ setGeneric(
 #' @export
 
 setGeneric(
-    name="setDataBaseParameters",
-    def=function(obj){
+    name = "setDataBaseParameters",
+    def = function(obj) {
         ## Primary data table
-        #obj@dbDetailList$primDataDB <- paste0(
+        # obj@dbDetailList$primDataDB <- paste0(
         #    substr(obj@parameterList$project_id, 1,3),
         #    "_data"
-        #)
+        # )
 
         obj@parameterList$rnaseqdbTableName <- paste0(
             obj@parameterList$project_id,
@@ -85,20 +83,20 @@ setGeneric(
             "_table"
         )
 
-        ##Lab table ##
-        #obj@parameterList$lab.categories.table <- paste0(
+        ## Lab table ##
+        # obj@parameterList$lab.categories.table <- paste0(
         #    substr(obj@parameterList$project_id,1,2),
         #    "_lab_categories"
-        #)
+        # )
 
-        ##PCA table ##
+        ## PCA table ##
         obj@parameterList$PCAdbTableName <- paste0(
             obj@parameterList$project_id,
             "_PCA"
         )
 
         ## Cat reference tables ##
-        obj@parameterList$cat.ref.db.table = paste0(
+        obj@parameterList$cat.ref.db.table <- paste0(
             obj@parameterList$project_id,
             "_cat_reference_db_table"
         )
@@ -110,7 +108,6 @@ setGeneric(
             "_enriched_categories_table"
         )
         return(obj)
-
     }
 )
 
@@ -138,23 +135,20 @@ setGeneric(
 
 
 setGeneric(
-    name="createGeneNameTable",
-    def=function(
-        obj,
-        biomart = "ENSEMBL_MART_ENSEMBL",
-        genomeDir = "/camp/svc/reference/Genomics/babs",
-        selString = "mmusculus_gene_ensembl",
-        host= "http://jan2019.archive.ensembl.org",
-        primaryAlignmentGeneID = "ENSMUSG",
-        geneIDcolumn = "mgi_symbol"
-    ){
-        
-        ensembl_mart = biomaRt::useMart(biomart, host = host)
-        
-        ensembl_dataset = biomaRt::useDataset(selString, mart=ensembl_mart)
-        
-        selected_attributes = c(
-            #"ensembl_transcript_id",
+    name = "createGeneNameTable",
+    def = function(obj,
+                   biomart = "ENSEMBL_MART_ENSEMBL",
+                   genomeDir = "/camp/svc/reference/Genomics/babs",
+                   selString = "mmusculus_gene_ensembl",
+                   host = "http://jan2019.archive.ensembl.org",
+                   primaryAlignmentGeneID = "ENSMUSG",
+                   geneIDcolumn = "mgi_symbol") {
+        ensembl_mart <- biomaRt::useMart(biomart, host = host)
+
+        ensembl_dataset <- biomaRt::useDataset(selString, mart = ensembl_mart)
+
+        selected_attributes <- c(
+            # "ensembl_transcript_id",
             "ensembl_gene_id",
             "external_gene_name",
             "strand",
@@ -163,53 +157,52 @@ setGeneric(
             "end_position",
             "gene_biotype",
             "description"
-            #"transcript_biotype"
+            # "transcript_biotype"
         )
-        
-        data = biomaRt::getBM(
-            attributes = selected_attributes, 
+
+        data <- biomaRt::getBM(
+            attributes = selected_attributes,
             mart = ensembl_dataset,
             useCache = FALSE
         )
-        
+
         names(data) <- gsub("ensembl_gene_id", primaryAlignmentGeneID, names(data))
         names(data) <- gsub("external_gene_name", geneIDcolumn, names(data))
         names(data) <- gsub("^description$", "gene_description", names(data))
         names(data) <- gsub("^gene_biotype$", "gene_type", names(data))
-        
-        ## Create human/mouse gene name translation table if the species is not human ## 
-        if (selString != "hsapiens_gene_ensembl"){
-            ensembl_mart_hs = biomaRt::useMart(biomart, host = host, dataset = "hsapiens_gene_ensembl")
-            
+
+        ## Create human/mouse gene name translation table if the species is not human ##
+        if (selString != "hsapiens_gene_ensembl") {
+            ensembl_mart_hs <- biomaRt::useMart(biomart, host = host, dataset = "hsapiens_gene_ensembl")
+
             annot_table <- biomaRt::getLDS(
                 mart = ensembl_dataset,
-                attributes = c('external_gene_name'),
+                attributes = c("external_gene_name"),
                 martL = ensembl_mart_hs,
-                attributesL = c('external_gene_name'))
-            
+                attributesL = c("external_gene_name")
+            )
+
             names(annot_table) <- c(geneIDcolumn, "hgnc_symbol")
-            
-            annot_table <- annot_table[annot_table[,geneIDcolumn] %in% data[,geneIDcolumn], ]
-            
+
+            annot_table <- annot_table[annot_table[, geneIDcolumn] %in% data[, geneIDcolumn], ]
+
             ## deal with empty entries ##
-            data[["h"]] <- data[,geneIDcolumn]
-            data[data[,geneIDcolumn] == "", geneIDcolumn] <- data[data[,geneIDcolumn] == "", primaryAlignmentGeneID]
-            
+            data[["h"]] <- data[, geneIDcolumn]
+            data[data[, geneIDcolumn] == "", geneIDcolumn] <- data[data[, geneIDcolumn] == "", primaryAlignmentGeneID]
+
             data <- dplyr::full_join(
                 data,
-                annot_table, 
+                annot_table,
                 by = geneIDcolumn
             )
             data[is.na(data)] <- ""
             data[, geneIDcolumn] <- data$h
             data$h <- NULL
-            
+
             data[is.na(data)] <- ""
-            
         }
-        
+
         return(data)
-        
     }
 )
 ## createGeneNameTable                                                       ##
@@ -239,26 +232,24 @@ setGeneric(
 #' @export
 
 setGeneric(
-    name="setGenomeAndGeneNameTable",
-    def=function(
-        obj,
-        #genomeDir="/camp/svc/reference/Genomics/babs"),
-        genome = "GRCm38",
-        primaryAlignmentGeneID = "ENSMUSG",
-        release = NULL,
-        path2GeneIDtable = "paste0(obj@parameterList$hpcMount, 'Projects/reference_data/gene_id_annotation_files/','20171206.release-89.mm.ENSMUSG.mgi.entrez.uniprot.description.hgnc.table.txt')",
-        GTFfile = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/',obj@parameterList$release,'/gtf/Mus_musculus.GRCm38.', releaseID, '.rnaseqc.gtf')",
-        genomeFa = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/',obj@parameterList$release,'/genome/Mus_musculus.GRCm38.dna_sm.toplevel.fa')",
-        genomeFai = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/',obj@parameterList$release,'/genome/Mus_musculus.GRCm38.dna_sm.toplevel.fai')",
-        rRNAfile = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/', obj@parameterList$release, '/gtf/Mus_musculus.GRCm38.',releaseID,'.rRNA.list')",
-        geneIDcolumn =  "mgi_symbol",
-        bedFile = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/', obj@parameterList$release,'/gtf/Mus_musculus.GRCm38.',releaseID,'.bed')",
-        refFlatFile = NULL,
-        ribosomalIntervalList  = NULL,
-        genomeidx = NULL,
-        bowtieGenomeidx = NULL
-    ){
-        obj@parameterList$genome  <- genome
+    name = "setGenomeAndGeneNameTable",
+    def = function(obj,
+                   # genomeDir="/camp/svc/reference/Genomics/babs"),
+                   genome = "GRCm38",
+                   primaryAlignmentGeneID = "ENSMUSG",
+                   release = NULL,
+                   path2GeneIDtable = "paste0(obj@parameterList$hpcMount, 'Projects/reference_data/gene_id_annotation_files/','20171206.release-89.mm.ENSMUSG.mgi.entrez.uniprot.description.hgnc.table.txt')",
+                   GTFfile = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/',obj@parameterList$release,'/gtf/Mus_musculus.GRCm38.', releaseID, '.rnaseqc.gtf')",
+                   genomeFa = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/',obj@parameterList$release,'/genome/Mus_musculus.GRCm38.dna_sm.toplevel.fa')",
+                   genomeFai = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/',obj@parameterList$release,'/genome/Mus_musculus.GRCm38.dna_sm.toplevel.fai')",
+                   rRNAfile = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/', obj@parameterList$release, '/gtf/Mus_musculus.GRCm38.',releaseID,'.rRNA.list')",
+                   geneIDcolumn = "mgi_symbol",
+                   bedFile = "paste0('/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/', obj@parameterList$release,'/gtf/Mus_musculus.GRCm38.',releaseID,'.bed')",
+                   refFlatFile = NULL,
+                   ribosomalIntervalList = NULL,
+                   genomeidx = NULL,
+                   bowtieGenomeidx = NULL) {
+        obj@parameterList$genome <- genome
         obj@parameterList$primaryAlignmentGeneID <- primaryAlignmentGeneID
         obj@parameterList$release <- release
         obj@parameterList$path2GeneIDtable <- path2GeneIDtable
@@ -269,11 +260,10 @@ setGeneric(
         obj@parameterList$geneIDcolumn <- geneIDcolumn
         obj@parameterList$bedFile <- bedFile
         obj@parameterList$refFlatFile <- refFlatFile
-        obj@parameterList$ribosomalIntervalList  <- ribosomalIntervalList
+        obj@parameterList$ribosomalIntervalList <- ribosomalIntervalList
         obj@parameterList$genomeidx <- genomeidx
         obj@parameterList$bowtieGenomeidx <- bowtieGenomeidx
         return(obj)
-
     }
 )
 
@@ -290,17 +280,16 @@ setGeneric(
 #' @export
 
 setGeneric(
-    name="setCrickGenomeAndGeneNameTable",
-    def=function(obj, genomeDir="/camp/svc/reference/Genomics/babs"){
-
+    name = "setCrickGenomeAndGeneNameTable",
+    def = function(obj, genomeDir = "/camp/svc/reference/Genomics/babs") {
         releaseID <- gsub("release-", "", obj@parameterList$release)
         ## Set referemce file, gtf file ##
-        if (obj@parameterList$species == "mus_musculus"){
-            obj@parameterList$genome  <- "GRCm38"
+        if (obj@parameterList$species == "mus_musculus") {
+            obj@parameterList$genome <- "GRCm38"
             obj@parameterList$primaryAlignmentGeneID <- "ENSMUSG"
 
-            if (obj@parameterList$release == "release-89"){
-                obj@parameterList$path2GeneIDtable <-  paste0(
+            if (obj@parameterList$release == "release-89") {
+                obj@parameterList$path2GeneIDtable <- paste0(
                     obj@parameterList$hpcMount,
                     "Projects/reference_data/gene_id_annotation_files/",
                     "20171206.release-89.mm.ENSMUSG.mgi.entrez.uniprot.description.hgnc.table.txt"
@@ -318,22 +307,22 @@ setGeneric(
                 ".rnaseqc.gtf"
             )
 
-            obj@parameterList$genomeFa <-  paste0(
+            obj@parameterList$genomeFa <- paste0(
                 "/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/",
                 obj@parameterList$release,
                 "/genome/Mus_musculus.GRCm38.dna_sm.toplevel.fa"
             )
 
-            obj@parameterList$genomeFai<- paste0(
+            obj@parameterList$genomeFai <- paste0(
                 "/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/",
                 obj@parameterList$release,
                 "/genome/Mus_musculus.GRCm38.dna_sm.toplevel.fai"
             )
 
-            obj@parameterList$rRNAfile  <- paste0(
+            obj@parameterList$rRNAfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/",
                 obj@parameterList$release,
-                "/gtf/Mus_musculus.GRCm38.",releaseID,".rRNA.list"
+                "/gtf/Mus_musculus.GRCm38.", releaseID, ".rRNA.list"
             )
 
             obj@parameterList$geneIDcolumn <- "mgi_symbol"
@@ -341,25 +330,25 @@ setGeneric(
             obj@parameterList$bedFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/",
                 obj@parameterList$release,
-                "/gtf/Mus_musculus.GRCm38.",releaseID,".bed"
+                "/gtf/Mus_musculus.GRCm38.", releaseID, ".bed"
             )
 
             obj@parameterList$refFlatFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/",
                 obj@parameterList$release,
-                "/gtf/Mus_musculus.GRCm38.",releaseID,".rRNA.refflat"
+                "/gtf/Mus_musculus.GRCm38.", releaseID, ".rRNA.refflat"
             )
 
             obj@parameterList$ribosomalIntervalList <- paste0(
                 "/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/",
                 obj@parameterList$release,
-                "/gtf/Mus_musculus.GRCm38.",releaseID,".rRNA.interval_list"
+                "/gtf/Mus_musculus.GRCm38.", releaseID, ".rRNA.interval_list"
             )
 
             obj@parameterList$genomeidx <- paste0(
                 "/camp/svc/reference/Genomics/babs/mus_musculus/ensembl/GRCm38/",
                 obj@parameterList$release,
-                "/gtf/Mus_musculus.GRCm38.",releaseID,".rRNA.interval_list"
+                "/gtf/Mus_musculus.GRCm38.", releaseID, ".rRNA.interval_list"
             )
 
             obj@parameterList$bowtieGenomeidx <- paste0(
@@ -367,10 +356,8 @@ setGeneric(
                 obj@parameterList$release,
                 "genome_idx/bowtie2/Mus_musculus.GRCm38.dna_sm.toplevel"
             )
-
-
-        } else if (obj@parameterList$species == "homo_sapiens"){
-            obj@parameterList$genome  <- "GRCh38"
+        } else if (obj@parameterList$species == "homo_sapiens") {
+            obj@parameterList$genome <- "GRCh38"
             obj@parameterList$primaryAlignmentGeneID <- "ENSG"
 
             obj@parameterList$path2GeneIDtable <- paste0(
@@ -383,45 +370,45 @@ setGeneric(
             obj@parameterList$GTFfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".rnaseqc.gtf"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".rnaseqc.gtf"
             )
 
-            obj@parameterList$genomeFa <-  paste0(
+            obj@parameterList$genomeFa <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
                 "/genome/Homo_sapiens.GRCh38.dna_sm.primary_assembly.fa"
             )
 
-            obj@parameterList$genomeFai<- paste0(
+            obj@parameterList$genomeFai <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
                 "/genome/Homo_sapiens.GRCh38.dna_sm.primary_assembly.fa.fai"
             )
 
-            obj@parameterList$rRNAfile  <- paste0(
+            obj@parameterList$rRNAfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".rRNA.list"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".rRNA.list"
             )
 
             obj@parameterList$geneIDcolumn <- "hgnc_symbol"
 
-            obj@parameterList$bedFile = paste0(
+            obj@parameterList$bedFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".bed"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".bed"
             )
 
-            obj@parameterList$refFlatFile = paste0(
+            obj@parameterList$refFlatFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".rRNA.refflat"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".rRNA.refflat"
             )
 
             obj@parameterList$ribosomalIntervalList <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".rRNA.interval_list"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".rRNA.interval_list"
             )
 
 
@@ -430,10 +417,8 @@ setGeneric(
                 obj@parameterList$release,
                 "/genome_idx/bowtie2/Homo_sapiens.GRCh38.dna_sm.primary_assembly"
             )
-
-
-        } else if (obj@parameterList$species == "danio_rerio"){
-            obj@parameterList$genome  <- "GRCz10"
+        } else if (obj@parameterList$species == "danio_rerio") {
+            obj@parameterList$genome <- "GRCz10"
             obj@parameterList$primaryAlignmentGeneID <- "ENSDARG"
             obj@parameterList$path2GeneIDtable <- paste0(
                 obj@parameterList$hpcMount,
@@ -445,26 +430,26 @@ setGeneric(
             obj@parameterList$GTFfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/danio_rerio/ensembl/GRCz10/",
                 obj@parameterList$release,
-                "/gtf/Danio_rerio.GRCz10.",releaseID,".rnaseqc.gtf"
+                "/gtf/Danio_rerio.GRCz10.", releaseID, ".rnaseqc.gtf"
             )
 
 
-            obj@parameterList$genomeFa <-  paste0(
+            obj@parameterList$genomeFa <- paste0(
                 "/camp/svc/reference/Genomics/babs/danio_rerio/ensembl/GRCz10/",
                 obj@parameterList$release,
                 "/genome/Danio_rerio.GRCz10.dna_sm.toplevel.fa"
             )
 
-            obj@parameterList$genomeFai<- paste0(
+            obj@parameterList$genomeFai <- paste0(
                 "/camp/svc/reference/Genomics/babs/danio_rerio/ensembl/GRCz10/",
                 obj@parameterList$release,
                 "/genome/Danio_rerio.GRCz10.dna_sm.toplevel.fa.fai"
             )
 
-            obj@parameterList$rRNAfile  <- paste0(
+            obj@parameterList$rRNAfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/danio_rerio/ensembl/GRCz10/",
                 obj@parameterList$release,
-                "/gtf/Danio_rerio.GRCz10.",releaseID,".rRNA.list"
+                "/gtf/Danio_rerio.GRCz10.", releaseID, ".rRNA.list"
             )
 
             obj@parameterList$geneIDcolumn <- "dr_symbol"
@@ -472,25 +457,25 @@ setGeneric(
             obj@parameterList$bedFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/danio_rerio/ensembl/GRCz10/",
                 obj@parameterList$release,
-                "/gtf/Danio_rerio.GRCz10.",releaseID,".bed"
+                "/gtf/Danio_rerio.GRCz10.", releaseID, ".bed"
             )
 
             obj@parameterList$refFlatFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/danio_rerio/ensembl/GRCz10/",
                 obj@parameterList$release,
-                "/gtf/Danio_rerio.GRCz10.",releaseID,".rRNA.refflat"
+                "/gtf/Danio_rerio.GRCz10.", releaseID, ".rRNA.refflat"
             )
 
             obj@parameterList$ribosomalIntervalList <- paste0(
                 "/camp/svc/reference/Genomics/babs/danio_rerio/ensembl/GRCz10/",
                 obj@parameterList$release,
-                "/gtf/Danio_rerio.GRCz10.",releaseID,".rRNA.interval_list"
+                "/gtf/Danio_rerio.GRCz10.", releaseID, ".rRNA.interval_list"
             )
 
             obj@parameterList$genomeidx <- paste0(
                 "/camp/svc/reference/Genomics/babs/danio_rerio/ensembl/GRCz10/",
                 obj@parameterList$release,
-                "/gtf/Danio_rerio.GRCz10.",releaseID,".rRNA.interval_list"
+                "/gtf/Danio_rerio.GRCz10.", releaseID, ".rRNA.interval_list"
             )
 
             obj@parameterList$genomeidx <- paste0(
@@ -498,9 +483,8 @@ setGeneric(
                 obj@parameterList$release,
                 "genome_idx/bowtie2/Danio_rerio.GRCz10.dna_sm.toplevel."
             )
-
-        } else if (obj@parameterList$species == "gallus_gallus"){
-            obj@parameterList$genome  <- "GRCg6a"
+        } else if (obj@parameterList$species == "gallus_gallus") {
+            obj@parameterList$genome <- "GRCg6a"
             obj@parameterList$primaryAlignmentGeneID <- "ENSGALG"
             obj@parameterList$path2GeneIDtable <- paste0(
                 obj@parameterList$hpcMount,
@@ -512,26 +496,26 @@ setGeneric(
             obj@parameterList$GTFfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/gallus_gallus/ensembl/GRCg6a/",
                 obj@parameterList$release,
-                "/gtf/Gallus_gallus.GRCg6a.",releaseID,".rnaseqc.gtf"
+                "/gtf/Gallus_gallus.GRCg6a.", releaseID, ".rnaseqc.gtf"
             )
 
 
-            obj@parameterList$genomeFa <-  paste0(
+            obj@parameterList$genomeFa <- paste0(
                 "/camp/svc/reference/Genomics/babs/gallus_gallus/ensembl/GRCg6a/",
                 obj@parameterList$release,
                 "/genome/Gallus_gallus.GRCg6a.dna_sm.toplevel.fa"
             )
 
-            obj@parameterList$genomeFai<- paste0(
+            obj@parameterList$genomeFai <- paste0(
                 "/camp/svc/reference/Genomics/babs/gallus_gallus/ensembl/GRCg6a/",
                 obj@parameterList$release,
                 "/genome/Gallus_gallus.GRCg6a.dna_sm.toplevel.fa.fai"
             )
 
-            obj@parameterList$rRNAfile  <- paste0(
+            obj@parameterList$rRNAfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/gallus_gallus/ensembl/GRCg6a/",
                 obj@parameterList$release,
-                "/gtf/Gallus_gallus.GRCg6a.",releaseID,".rRNA.list"
+                "/gtf/Gallus_gallus.GRCg6a.", releaseID, ".rRNA.list"
             )
 
             obj@parameterList$geneIDcolumn <- "gg_symbol"
@@ -539,25 +523,25 @@ setGeneric(
             obj@parameterList$bedFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/gallus_gallus/ensembl/GRCg6a/",
                 obj@parameterList$release,
-                "/gtf/Gallus_gallus.GRCg6a.",releaseID,".bed"
+                "/gtf/Gallus_gallus.GRCg6a.", releaseID, ".bed"
             )
 
             obj@parameterList$refFlatFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/gallus_gallus/ensembl/GRCg6a/",
                 obj@parameterList$release,
-                "/gtf/Gallus_gallus.GRCg6a.",releaseID,".rRNA.refflat"
+                "/gtf/Gallus_gallus.GRCg6a.", releaseID, ".rRNA.refflat"
             )
 
             obj@parameterList$ribosomalIntervalList <- paste0(
                 "/camp/svc/reference/Genomics/babs/gallus_gallus/ensembl/GRCg6a/",
                 obj@parameterList$release,
-                "/gtf/Gallus_gallus.GRCg6a.",releaseID,".rRNA.interval_list"
+                "/gtf/Gallus_gallus.GRCg6a.", releaseID, ".rRNA.interval_list"
             )
 
             obj@parameterList$genomeidx <- paste0(
                 "/camp/svc/reference/Genomics/babs/gallus_gallus/ensembl/GRCg6a/",
                 obj@parameterList$release,
-                "/gtf/Gallus_gallus.GRCg6a.",releaseID,".rRNA.interval_list"
+                "/gtf/Gallus_gallus.GRCg6a.", releaseID, ".rRNA.interval_list"
             )
 
             obj@parameterList$genomeidx <- paste0(
@@ -565,9 +549,8 @@ setGeneric(
                 obj@parameterList$release,
                 "genome_idx/bowtie2/Gallus_gallus.GRCg6a.dna_sm.toplevel."
             )
-
-        } else if (obj@parameterList$species == "homo_sapiens"){
-            obj@parameterList$genome  <- "GRCh38"
+        } else if (obj@parameterList$species == "homo_sapiens") {
+            obj@parameterList$genome <- "GRCh38"
             obj@parameterList$primaryAlignmentGeneID <- "ENSG"
 
             obj@parameterList$path2GeneIDtable <- paste0(
@@ -580,45 +563,45 @@ setGeneric(
             obj@parameterList$GTFfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".rnaseqc.gtf"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".rnaseqc.gtf"
             )
 
-            obj@parameterList$genomeFa <-  paste0(
+            obj@parameterList$genomeFa <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
                 "/genome/Homo_sapiens.GRCh38.dna_sm.primary_assembly.fa"
             )
 
-            obj@parameterList$genomeFai<- paste0(
+            obj@parameterList$genomeFai <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
                 "/genome/Homo_sapiens.GRCh38.dna_sm.primary_assembly.fa.fai"
             )
 
-            obj@parameterList$rRNAfile  <- paste0(
+            obj@parameterList$rRNAfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".rRNA.list"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".rRNA.list"
             )
 
             obj@parameterList$geneIDcolumn <- "hgnc_symbol"
 
-            obj@parameterList$bedFile = paste0(
+            obj@parameterList$bedFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".bed"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".bed"
             )
 
-            obj@parameterList$refFlatFile = paste0(
+            obj@parameterList$refFlatFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".rRNA.refflat"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".rRNA.refflat"
             )
 
             obj@parameterList$ribosomalIntervalList <- paste0(
                 "/camp/svc/reference/Genomics/babs/homo_sapiens/ensembl/GRCh38/",
                 obj@parameterList$release,
-                "/gtf/Homo_sapiens.GRCh38.",releaseID,".rRNA.interval_list"
+                "/gtf/Homo_sapiens.GRCh38.", releaseID, ".rRNA.interval_list"
             )
 
 
@@ -627,10 +610,8 @@ setGeneric(
                 obj@parameterList$release,
                 "/genome_idx/bowtie2/Homo_sapiens.GRCh38.dna_sm.primary_assembly"
             )
-
-
-        } else if (obj@parameterList$species == "drosophila_melanogaster"){
-            obj@parameterList$genome  <- "BDGP6"
+        } else if (obj@parameterList$species == "drosophila_melanogaster") {
+            obj@parameterList$genome <- "BDGP6"
             obj@parameterList$primaryAlignmentGeneID <- "ENSVDME"
             ## To be changed
             obj@parameterList$path2GeneIDtable <- paste0(
@@ -643,26 +624,26 @@ setGeneric(
             obj@parameterList$GTFfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/drosophila_melanogaster/ensembl/BDGP6/",
                 obj@parameterList$release,
-                "/gtf/Drosophila_melanogaster.BDGP6.",releaseID,".rnaseqc.gtf"
+                "/gtf/Drosophila_melanogaster.BDGP6.", releaseID, ".rnaseqc.gtf"
             )
 
 
-            obj@parameterList$genomeFa <-  paste0(
+            obj@parameterList$genomeFa <- paste0(
                 "/camp/svc/reference/Genomics/babs/drosophila_melanogaster/ensembl/BDGP6/",
                 obj@parameterList$release,
                 "/genome/Drosophila_melanogaster.BDGP6.dna_sm.toplevel.fa"
             )
 
-            obj@parameterList$genomeFai<- paste0(
+            obj@parameterList$genomeFai <- paste0(
                 "/camp/svc/reference/Genomics/babs/drosophila_melanogaster/ensembl/BDGP6/",
                 obj@parameterList$release,
                 "/genome/Drosophila_melanogaster.BDGP6.dna_sm.toplevel.fa.fai"
             )
 
-            obj@parameterList$rRNAfile  <- paste0(
+            obj@parameterList$rRNAfile <- paste0(
                 "/camp/svc/reference/Genomics/babs/drosophila_melanogaster/ensembl/BDGP6/",
                 obj@parameterList$release,
-                "/gtf/Drosophila_melanogaster.BDGP6.",releaseID,".rRNA.list"
+                "/gtf/Drosophila_melanogaster.BDGP6.", releaseID, ".rRNA.list"
             )
 
             obj@parameterList$geneIDcolumn <- "Dmel_symbol"
@@ -670,25 +651,25 @@ setGeneric(
             obj@parameterList$bedFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/drosophila_melanogaster/ensembl/BDGP6/",
                 obj@parameterList$release,
-                "/gtf/Drosophila_melanogaster.BDGP6.",releaseID,".bed"
+                "/gtf/Drosophila_melanogaster.BDGP6.", releaseID, ".bed"
             )
 
             obj@parameterList$refFlatFile <- paste0(
                 "/camp/svc/reference/Genomics/babs/drosophila_melanogaster/ensembl/BDGP6/",
                 obj@parameterList$release,
-                "/gtf/Drosophila_melanogaster.BDGP6.",releaseID,".rRNA.refflat"
+                "/gtf/Drosophila_melanogaster.BDGP6.", releaseID, ".rRNA.refflat"
             )
 
             obj@parameterList$ribosomalIntervalList <- paste0(
                 "/camp/svc/reference/Genomics/babs/drosophila_melanogaster/ensembl/BDGP6/",
                 obj@parameterList$release,
-                "/gtf/Drosophila_melanogaster.BDGP6.",releaseID,".rRNA.interval_list"
+                "/gtf/Drosophila_melanogaster.BDGP6.", releaseID, ".rRNA.interval_list"
             )
 
             obj@parameterList$genomeidx <- paste0(
                 "/camp/svc/reference/Genomics/babs/drosophila_melanogaster/ensembl/BDGP6/",
                 obj@parameterList$release,
-                "/gtf/Drosophila_melanogaster.BDGP6.",releaseID,".rRNA.interval_list"
+                "/gtf/Drosophila_melanogaster.BDGP6.", releaseID, ".rRNA.interval_list"
             )
 
             obj@parameterList$genomeidx <- paste0(
@@ -696,7 +677,6 @@ setGeneric(
                 obj@parameterList$release,
                 "genome_idx/bowtie2/Drosophila_melanogaster.BDGP6.dna_sm.toplevel."
             )
-
         } else {
             stop(" No valid species specified in the parameterList.")
         }
@@ -706,8 +686,8 @@ setGeneric(
         obj@parameterList$genomeIndex <- paste0(
             genomeDir,
             "/",
-            obj@parameterList$species
-            ,"/ensembl/",
+            obj@parameterList$species,
+            "/ensembl/",
             obj@parameterList$genome,
             "/",
             obj@parameterList$release,
@@ -733,24 +713,20 @@ setGeneric(
 #' @export
 
 setGeneric(
-    name="createAnalysisFolders",
-    def=function(
-        obj
-        ){
+    name = "createAnalysisFolders",
+    def = function(obj) {
         obj@parameterList$datadir <- paste0(
-
             obj@parameterList$folder,
             "basedata/"
         )
 
         ## Create basedata folder ##
         obj@parameterList$localDataDir <- paste0(
-
             obj@parameterList$folder,
             "basedata/"
         )
 
-        if (!dir.exists(obj@parameterList$localDataDir)){
+        if (!dir.exists(obj@parameterList$localDataDir)) {
             dir.create(obj@parameterList$localDataDir)
         }
 
@@ -765,7 +741,7 @@ setGeneric(
             "workdir/"
         )
 
-        if (!dir.exists(obj@parameterList$localWorkDir)){
+        if (!dir.exists(obj@parameterList$localWorkDir)) {
             dir.create(obj@parameterList$localWorkDir)
         }
 
@@ -780,7 +756,7 @@ setGeneric(
             "FASTQ_files/"
         )
 
-        if (!dir.exists(obj@parameterList$localFastqDir)){
+        if (!dir.exists(obj@parameterList$localFastqDir)) {
             dir.create(obj@parameterList$localFastqDir)
         }
 
@@ -790,7 +766,7 @@ setGeneric(
             "outputs/"
         )
 
-        if (!dir.exists(obj@parameterList$outputDir)){
+        if (!dir.exists(obj@parameterList$outputDir)) {
             dir.create(obj@parameterList$outputDir)
         }
 
@@ -818,18 +794,15 @@ setGeneric(
 #' @export
 
 setGeneric(
-    name="addGeneAnnotation",
-    def=function(
-        obj,
-        geneIDfn = NULL,
-        addUniprotColumn = FALSE
-    ){
-
-        if (is.null(obj@parameterList$path2GeneIDtable)){
+    name = "addGeneAnnotation",
+    def = function(obj,
+                   geneIDfn = NULL,
+                   addUniprotColumn = FALSE) {
+        if (is.null(obj@parameterList$path2GeneIDtable)) {
             obj@parameterList[["path2GeneIDtable"]] <- geneIDfn
         }
 
-         dfAnno <- read.delim(
+        dfAnno <- read.delim(
             obj@parameterList$path2GeneIDtable,
             header = TRUE,
             sep = "\t",
@@ -847,8 +820,6 @@ setGeneric(
         return(obj)
     }
 )
-
-
 
 
 ## End: Create Excel Workbook                                                ##
@@ -921,68 +892,68 @@ setGeneric(
 #'
 
 assembleBiologicProject <- function(
-    genome = NULL,
-    primaryAlignmentGeneID = NULL,
-    release = "release-89",
-    species = NULL,
-    path2GeneIDtable = NULL,
-    GTFfile = NULL,
-    genomeFa = NULL,
-    genomeFai = NULL,
-    rRNAfile = NULL,
-    geneIDcolumn = NULL,
-    refFlatFile = NULL,
-    ribosomalIntervalList = NULL,
-    genomeidx = NULL,
-    bowtieGenomeidx = NULL,
-    designFN = NULL,
-    modelFN = NULL,
-    NFcoreSettingsFN = NULL,
-    countTableFN = NULL,
-    TpmTableFN = NULL,
-    PcaFN = NULL,
-    mostVariableFeaturesFN = NULL,
-    calculate_DGE = TRUE,
-    calculate_LRT = TRUE,
-    DEseq2External_DGE = NULL,
-    DEseq2External_LRT = NULL,
-    projectFolder = NULL,
-    experiment_id = NULL,
-    title = NULL,
-    subtitle = NULL,
-    abstract = NULL,
-    project_name = NULL,
-    lims.id = NULL,
-    labname = NULL,
-    NtopGenes = NULL,
-    corGeneVec = NULL,
-    experiment.type = NULL,
-    count.table.headline = "TPM-values for all Samples",
-    count.table.sidelabel = "TPM",
-    heatmap.headline.text = "Heatmap: Row-averaged Expr",
-    designTScol = NULL,
-    timecourse.units = NULL,
-    primDataDB = NULL,
-    db.user = NULL,
-    host = NULL,
-    port = 6008,
-    lab.categories.table = NULL,
-    HGtestEnrichmentGmtFile = NULL,
-    GSEAtestEnrichmentGmtFile = NULL,
-    pathToSeqStorageFolder = NULL,
-    stranded = FALSE,
-    read.length = "100bp",
-    paired.end = FALSE,
-    pathToRSEMresultsFiles = NULL,
-    dfRef = NULL,
-    biologicSettingsFN = NULL
-){
+  genome = NULL,
+  primaryAlignmentGeneID = NULL,
+  release = "release-89",
+  species = NULL,
+  path2GeneIDtable = NULL,
+  GTFfile = NULL,
+  genomeFa = NULL,
+  genomeFai = NULL,
+  rRNAfile = NULL,
+  geneIDcolumn = NULL,
+  refFlatFile = NULL,
+  ribosomalIntervalList = NULL,
+  genomeidx = NULL,
+  bowtieGenomeidx = NULL,
+  designFN = NULL,
+  modelFN = NULL,
+  NFcoreSettingsFN = NULL,
+  countTableFN = NULL,
+  TpmTableFN = NULL,
+  PcaFN = NULL,
+  mostVariableFeaturesFN = NULL,
+  calculate_DGE = TRUE,
+  calculate_LRT = TRUE,
+  DEseq2External_DGE = NULL,
+  DEseq2External_LRT = NULL,
+  projectFolder = NULL,
+  experiment_id = NULL,
+  title = NULL,
+  subtitle = NULL,
+  abstract = NULL,
+  project_name = NULL,
+  lims.id = NULL,
+  labname = NULL,
+  NtopGenes = NULL,
+  corGeneVec = NULL,
+  experiment.type = NULL,
+  count.table.headline = "TPM-values for all Samples",
+  count.table.sidelabel = "TPM",
+  heatmap.headline.text = "Heatmap: Row-averaged Expr",
+  designTScol = NULL,
+  timecourse.units = NULL,
+  primDataDB = NULL,
+  db.user = NULL,
+  host = NULL,
+  port = 6008,
+  lab.categories.table = NULL,
+  HGtestEnrichmentGmtFile = NULL,
+  GSEAtestEnrichmentGmtFile = NULL,
+  pathToSeqStorageFolder = NULL,
+  stranded = FALSE,
+  read.length = "100bp",
+  paired.end = FALSE,
+  pathToRSEMresultsFiles = NULL,
+  dfRef = NULL,
+  biologicSettingsFN = NULL
+) {
     ## This function assembles the pipelinelist ##
     pipelineList <- list()
 
     ## Make sure final character is a slash
     lastChr <- substr(projectFolder, nchar(projectFolder), nchar(projectFolder))
-    if (lastChr != "/"){
+    if (lastChr != "/") {
         projectFolder <- paste0(projectFolder, "/")
     }
 
@@ -991,7 +962,7 @@ assembleBiologicProject <- function(
     ## Path were the biologic spec file will be kept: ##
     ## Default setting:
 
-    if (is.null(biologicSettingsFN )){
+    if (is.null(biologicSettingsFN)) {
         pipelineList[["biologicSettingsFN"]] <- paste0(pipelineList[["folder"]], "workdir/bulkRNAseq_workflow/design/biologic.settings.file.csv")
     } else {
         pipelineList[["biologicSettingsFN"]] <- biologicSettingsFN
@@ -1073,12 +1044,12 @@ assembleBiologicProject <- function(
     # Default setting
     # pipelineList[["designTScol"]] <- NULL
 
-    #pipelineList[["timecourse.units"]] <- "Embryonic Day"
+    # pipelineList[["timecourse.units"]] <- "Embryonic Day"
     ## Default: pipelineList[["timecourse.units"]] <- NULL
 
     pipelineList[["timecourse.units"]] <- timecourse.units
     ## Default:
-    #pipelineList[["timecourse.units"]] <- NULL
+    # pipelineList[["timecourse.units"]] <- NULL
 
     ## End timecourse section                                                    ##
     ###############################################################################
@@ -1113,7 +1084,7 @@ assembleBiologicProject <- function(
 
     ## Set additional reference tables ##
     ## Default settings:
-    if (is.null(dfRef)){
+    if (is.null(dfRef)) {
         dfRef <- cbind(
             c(
                 "Hallmark Signatures",
@@ -1150,7 +1121,6 @@ assembleBiologicProject <- function(
     )
 
 
-
     pipelineList[["ReferenceTable"]] <- dfRef
 
     ## Parameters that might be set automatically at the Crick, when information
@@ -1180,18 +1150,18 @@ assembleBiologicProject <- function(
     ## Default setting if no alignment is required:
     # pipelineList[["pathToSeqStorageFolder"]] <- NULL
     pipelineList[["stranded"]] <- stranded
-    pipelineList[["read.length"]] =  read.length
+    pipelineList[["read.length"]] <- read.length
 
     ## Legacy Alignment parameters ##
 
     pipelineList[["paired.end"]] <- paired.end
-    pipelineList[["scriptVec"]] <- as.vector(NULL, mode="character")
+    pipelineList[["scriptVec"]] <- as.vector(NULL, mode = "character")
     pipelineList[["AlignFASTQcolumn"]] <- "sample.id"
 
-    pipelineList[["ModuleFASTQC"]] = "module load FastQC/0.11.5-Java-1.8.0_92"
-    pipelineList[["ModuleTrimGalore"]] = "Trim_Galore/0.4.2-foss-2016b"
-    pipelineList[["TrimGaloreMinLength"]] = 25
-    pipelineList[["TrimGaloreMinQuality"]] = 20
+    pipelineList[["ModuleFASTQC"]] <- "module load FastQC/0.11.5-Java-1.8.0_92"
+    pipelineList[["ModuleTrimGalore"]] <- "Trim_Galore/0.4.2-foss-2016b"
+    pipelineList[["TrimGaloreMinLength"]] <- 25
+    pipelineList[["TrimGaloreMinQuality"]] <- 20
 
 
     ###############################################################################
@@ -1204,17 +1174,16 @@ assembleBiologicProject <- function(
     pipelineList[["pathToRSEMresultsFiles"]] <- pathToRSEMresultsFiles
 
 
-
     pipelineList[["countTableFN"]] <- countTableFN
 
-    pipelineList[["TpmTableFN"]]  <- TpmTableFN
+    pipelineList[["TpmTableFN"]] <- TpmTableFN
 
-    pipelineList[["PcaFN"]]  <- PcaFN
+    pipelineList[["PcaFN"]] <- PcaFN
 
     pipelineList[["mostVariableFeaturesFN"]] <- mostVariableFeaturesFN
 
-    pipelineList[["DEseq2External_DGE"]]  <- DEseq2External_DGE
-    pipelineList[["DEseq2External_LRT"]]  <- DEseq2External_LRT
+    pipelineList[["DEseq2External_DGE"]] <- DEseq2External_DGE
+    pipelineList[["DEseq2External_LRT"]] <- DEseq2External_LRT
 
     ## Set to false if no DGE results specified in the design file are to be
     # calculated.
@@ -1227,32 +1196,31 @@ assembleBiologicProject <- function(
     ## To create pipelineJSON, remove reference list ##
     dfRefTab <- data.frame(pipelineList[["ReferenceTable"]])
 
-    #pipelineList[["ReferenceTable"]] <- NULL
+    # pipelineList[["ReferenceTable"]] <- NULL
 
-    #pipelineJson <- jsonlite::toJSON(pipelineList)
+    # pipelineJson <- jsonlite::toJSON(pipelineList)
 
 
     maxLength <- max(unlist(lapply(pipelineList, length))) + 1
 
-    if (maxLength <= 3){
-        maxLength  <- 3
+    if (maxLength <= 3) {
+        maxLength <- 3
     }
 
-    for (i in 1:length(pipelineList)){
+    for (i in 1:length(pipelineList)) {
         newRow <- c(
             names(pipelineList)[i],
             pipelineList[[i]]
         )
 
-        if (length(newRow) < maxLength){
+        if (length(newRow) < maxLength) {
             newRow <- c(
                 newRow,
                 rep("", maxLength - length(newRow))
             )
-
         }
 
-        if (i == 1){
+        if (i == 1) {
             dfObio <- data.frame(t(newRow))
         } else {
             dfObio <- rbind(
@@ -1260,22 +1228,18 @@ assembleBiologicProject <- function(
                 data.frame(t(newRow))
             )
         }
-
     }
 
 
-
-
-    if (ncol(dfRefTab) < maxLength){
+    if (ncol(dfRefTab) < maxLength) {
         addCols <- maxLength - ncol(dfRefTab)
 
-        for (j in 1:addCols){
+        for (j in 1:addCols) {
             dfRefTab <- cbind(
                 dfRefTab,
                 rep("", nrow(dfRefTab))
             )
         }
-
     }
 
     dfRefTab <- data.frame(dfRefTab)
@@ -1286,10 +1250,9 @@ assembleBiologicProject <- function(
     dfObio[is.na(dfObio)] <- ""
 
 
-    write.table(dfObio, pipelineList[["biologicSettingsFN"]]  , row.names=FALSE, col.names=FALSE, sep=",")
+    write.table(dfObio, pipelineList[["biologicSettingsFN"]], row.names = FALSE, col.names = FALSE, sep = ",")
 
     print(paste0("Check settings file ", pipelineList[["biologicSettingsFN"]], " for accuracy."))
 
     return(pipelineList)
-
 }

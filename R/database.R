@@ -1,4 +1,3 @@
-
 ## End: (7c) Create Excel output tables                                      ##
 ###############################################################################
 
@@ -14,13 +13,14 @@
 #' @export
 #'
 #'
-killDbConnections <- function () {
+killDbConnections <- function() {
     library(RMySQL)
     all_cons <- dbListConnections(MySQL())
     print(all_cons)
-    for(con in all_cons)
+    for (con in all_cons) {
         res <- dbDisconnect(con)
-    #print(paste(length(all_cons), " connections killed."))
+    }
+    # print(paste(length(all_cons), " connections killed."))
 }
 ##                                                                           ##
 ###############################################################################
@@ -37,27 +37,27 @@ killDbConnections <- function () {
 ## Function inferDBcategories                                                ##
 
 inferDBcategories <- function(
-    dfData
-){
+  dfData
+) {
     dbCatList <- list()
 
-    for (i in 1:ncol(dfData)){
+    for (i in 1:ncol(dfData)) {
         classLabel <- ""
-        maxStringLength <- max(nchar(as.character(dfData[,i])), na.rm = T) + 2
+        maxStringLength <- max(nchar(as.character(dfData[, i])), na.rm = T) + 2
 
-        if (is.numeric(dfData[,i])){
-            if (is.integer(dfData[,i])){
+        if (is.numeric(dfData[, i])) {
+            if (is.integer(dfData[, i])) {
                 if (maxStringLength <= 8) {
                     classLabel <- "INT(8) NULL DEFAULT NULL"
                 } else {
                     classLabel <- "BIGINT(8) NULL DEFAULT NULL"
                 }
             } else {
-                if (max(dfData[,i], na.rm = T) <= 1){
+                if (max(dfData[, i], na.rm = T) <= 1) {
                     classLabel <- "DECIMAL(6,5) NULL DEFAULT NULL"
-                } else if (max(dfData[,i], na.rm = T) <= 1000){
+                } else if (max(dfData[, i], na.rm = T) <= 1000) {
                     classLabel <- "DECIMAL(6,3) NULL DEFAULT NULL"
-                } else if (max(dfData[,i], na.rm = T) <= 10000){
+                } else if (max(dfData[, i], na.rm = T) <= 10000) {
                     classLabel <- "DECIMAL(6,1) NULL DEFAULT NULL"
                 } else {
                     classLabel <- "DECIMAL(9,1) NULL DEFAULT NULL"
@@ -66,30 +66,28 @@ inferDBcategories <- function(
         } else {
             ## Running as character
             classLabel <- "VARCHAR(255) CHARACTER SET utf8 COLLATE utf8_general_ci"
-            if (maxStringLength < 100){
+            if (maxStringLength < 100) {
                 classLabel <- "VARCHAR(100) CHARACTER SET utf8 COLLATE utf8_general_ci"
-            } else if (maxStringLength < 50){
+            } else if (maxStringLength < 50) {
                 classLabel <- "VARCHAR(50) CHARACTER SET utf8 COLLATE utf8_general_ci"
-            } else if (maxStringLength < 10){
+            } else if (maxStringLength < 10) {
                 classLabel <- "VARCHAR(10) CHARACTER SET utf8 COLLATE utf8_general_ci"
             }
         }
 
-        pos <- grep(classLabel, names(dbCatList), fixed=TRUE)
-        if (length(pos) > 0 ){
+        pos <- grep(classLabel, names(dbCatList), fixed = TRUE)
+        if (length(pos) > 0) {
             dbCatList[[classLabel]] <- c(dbCatList[[classLabel]], paste0("^", names(dfData)[i], "$"))
         } else {
             dbCatList[[classLabel]] <- paste0("^", names(dfData)[i], "$")
         }
-
     }
-
 
 
     ## Make sure row_names is prsent ##
     classLabel <- "BIGINT(8) NULL DEFAULT NULL"
-    pos <- grep(classLabel, names(dbCatList), fixed=TRUE)
-    if (length(pos) > 0){
+    pos <- grep(classLabel, names(dbCatList), fixed = TRUE)
+    if (length(pos) > 0) {
         dbCatList[[classLabel]] <- c(dbCatList[[classLabel]], paste0("^row_names$"))
     } else {
         dbCatList[[classLabel]] <- paste0("^row_names$")
@@ -113,26 +111,26 @@ inferDBcategories <- function(
 #'
 #'
 upload.pca.table.to.db <- function(
-    df.pca,
-    host = "www.biologic-db.org",
-    port = 6008,
-    prim.data.db = "vtl_data",
-    password = "",
-    db.user = "boeings",
-    PCAdbTableName = "P79_VTL_ES_PCA"){
-
+  df.pca,
+  host = "www.biologic-db.org",
+  port = 6008,
+  prim.data.db = "vtl_data",
+  password = "",
+  db.user = "boeings",
+  PCAdbTableName = "P79_VTL_ES_PCA"
+) {
     # Create color pallets
-    if (length(grep("sample_group_color", names(df.pca))) == 0){
+    if (length(grep("sample_group_color", names(df.pca))) == 0) {
         sample.group.vec <- names(df.pca)[grep("sample_group", names(df.pca))]
         sample.group.color.vec <- gsub("sample_group", "sample_group_colors", sample.group.vec)
-        for (i in 1:length(sample.group.vec)){
-            group.size <- length(unique(df.pca[,sample.group.vec[i]]))
-            #library(RColorBrewer)
-            #selcol <- colorRampPalette(brewer.pal(9,"YlOrBr"))
+        for (i in 1:length(sample.group.vec)) {
+            group.size <- length(unique(df.pca[, sample.group.vec[i]]))
+            # library(RColorBrewer)
+            # selcol <- colorRampPalette(brewer.pal(9,"YlOrBr"))
             library(scales)
             group.cols <- hue_pal()(group.size)
             assign(sample.group.color.vec[i], group.cols)
-            assign(sample.group.vec[i], unique(df.pca[,sample.group.vec[i]]))
+            assign(sample.group.vec[i], unique(df.pca[, sample.group.vec[i]]))
             df.col.pca <- data.frame(get(sample.group.vec[i]), get(sample.group.color.vec[i]))
             names(df.col.pca) <- c(sample.group.vec[i], sample.group.color.vec[i])
             df.pca <- merge(
@@ -145,51 +143,50 @@ upload.pca.table.to.db <- function(
         }
     }
     # Adjust pca column names if neceessary
-    if (length(grep("^pca", names(df.pca))) > 0){
+    if (length(grep("^pca", names(df.pca))) > 0) {
         names(df.pca) <- gsub("^pca", "PC", names(df.pca))
     }
 
-    if (length(grep("^PCA", names(df.pca))) > 0){
+    if (length(grep("^PCA", names(df.pca))) > 0) {
         gsub("^PCA", "PC", names(df.pca))
     }
 
     library(RMySQL)
-    #df.pca should contain three columns: sample_name, sample.group, sample.group_color, pca1, pca2, ..., pcaN
+    # df.pca should contain three columns: sample_name, sample.group, sample.group_color, pca1, pca2, ..., pcaN
     df.pca[["row_names"]] <- 1:nrow(df.pca)
 
     dbDB <- dbConnect(
-      drv = RMySQL::MySQL(),
-      user = db.user,
-      password = password,
-      host = host,
-      port = port
+        drv = RMySQL::MySQL(),
+        user = db.user,
+        password = password,
+        host = host,
+        port = port
     )
-    dbGetQuery(dbDB, paste("CREATE DATABASE IF NOT EXISTS ", prim.data.db, sep=""))
-    dbDB <- dbConnect(drv = RMySQL::MySQL(), user = db.user, password = db.pwd, dbname=prim.data.db, host = host, port = port)
-    dbGetQuery(dbDB, paste("DROP TABLE IF EXISTS ", PCAdbTableName, sep=""))
-    dbWriteTable(dbDB, PCAdbTableName, df.pca, row.names= FALSE)
+    dbGetQuery(dbDB, paste("CREATE DATABASE IF NOT EXISTS ", prim.data.db, sep = ""))
+    dbDB <- dbConnect(drv = RMySQL::MySQL(), user = db.user, password = db.pwd, dbname = prim.data.db, host = host, port = port)
+    dbGetQuery(dbDB, paste("DROP TABLE IF EXISTS ", PCAdbTableName, sep = ""))
+    dbWriteTable(dbDB, PCAdbTableName, df.pca, row.names = FALSE)
 
     dbDB <- dbConnect(
-      drv = RMySQL::MySQL(),
-      user = db.user,
-      password = password,
-      host = host,
-      port = port,
-      dbname=prim.data.db
+        drv = RMySQL::MySQL(),
+        user = db.user,
+        password = password,
+        host = host,
+        port = port,
+        dbname = prim.data.db
     )
-    dbGetQuery(dbDB, paste("ALTER TABLE `",PCAdbTableName,"` ADD UNIQUE(`row_names`)", sep=""))
-    dbGetQuery(dbDB, paste("ALTER TABLE `",PCAdbTableName,"` ADD PRIMARY KEY(`row_names`)", sep=""))
+    dbGetQuery(dbDB, paste("ALTER TABLE `", PCAdbTableName, "` ADD UNIQUE(`row_names`)", sep = ""))
+    dbGetQuery(dbDB, paste("ALTER TABLE `", PCAdbTableName, "` ADD PRIMARY KEY(`row_names`)", sep = ""))
     dbGetQuery(dbDB, paste0(
         "ALTER TABLE `",
         PCAdbTableName,
         "` CHANGE `sample_id` `sample_id` VARCHAR(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci"
-    )
-    )
+    ))
 
     # Assign sample group and sample group color columns
     var.char.50.cols <- names(df.pca)[grep("sample_group", names(df.pca))]
-    if (length(var.char.50.cols) > 0){
-        for (i in 1:length(var.char.50.cols)){
+    if (length(var.char.50.cols) > 0) {
+        for (i in 1:length(var.char.50.cols)) {
             dbGetQuery(dbDB, paste0(
                 "ALTER TABLE `",
                 PCAdbTableName,
@@ -198,20 +195,15 @@ upload.pca.table.to.db <- function(
                 "` `",
                 var.char.50.cols[i],
                 "` VARCHAR(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci"
-            )
-            )
+            ))
         }
     }
 
     dec.6.3.cols <- names(df.pca)[grep("^PC", names(df.pca))]
-    for (i in 1:length(dec.6.3.cols)){
-        dbGetQuery(dbDB, paste0("ALTER TABLE ",PCAdbTableName,"
-                                CHANGE `",dec.6.3.cols[i],"` `",dec.6.3.cols[i],"` DECIMAL(6,3) NULL DEFAULT NULL"
-        )
-        )
-
+    for (i in 1:length(dec.6.3.cols)) {
+        dbGetQuery(dbDB, paste0("ALTER TABLE ", PCAdbTableName, "
+                                CHANGE `", dec.6.3.cols[i], "` `", dec.6.3.cols[i], "` DECIMAL(6,3) NULL DEFAULT NULL"))
     }
-
 }
 
 ## End of function                                                           ##
@@ -249,67 +241,57 @@ upload.pca.table.to.db <- function(
 # 2021-08-1 Added sqlite options #
 
 upload.datatable.to.database <- function(
-    host = NULL,
-    port = 6008,
-    user = NULL,
-    password = NULL,
-    prim.data.db = "project.database",
-    dbTableName = "rnaseqdbTableName",
-    df.data = "df.data.to.upload",
-    db.col.parameter.list = list(
-        "VARCHAR(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("gene_description"),
-        "VARCHAR(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("ENSG", "ENSMUSG", "hgnc_symbol", "mgi_symbol", "uniprot", "entrezgene","display_ptm", "^sequence_window", "p_site_env","for_GSEA_gene_chip","associated_gene_name", "gene_type"),
-        "VARCHAR(1) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("ppos", "amino_acid", "charge","known_site"),
-        "BIGINT(8) NULL DEFAULT NULL" = c("row_names"),
-        "INT(8) NULL DEFAULT NULL" = c("row_id", "cluster_order","cluster_id", "count_cut_off", "^position$", "raw_counts"),
-        "DECIMAL(6,3) NULL DEFAULT NULL" = c("norm_counts", "NES", "logFC", "lg2_avg", "intensity", "^int", "iBAQ","^localization_prob$"),
-        "DECIMAL(6,5) NULL DEFAULT NULL" = c("padj", "pvalue","^pep$")
-    ),
-    increment = 5000,
-    new.table = FALSE,
-    first.row.name.index = 1,
-    startOnlyWithConnectionCount1 = FALSE,
-    cols2Index = NULL,
-    indexName = NULL,
-    mode = "MySQL",
-    addRowNamesColumn = TRUE
-){
-
-    if (sum( nchar(names(df.data)) > 64) > 0){
+  host = NULL,
+  port = 6008,
+  user = NULL,
+  password = NULL,
+  prim.data.db = "project.database",
+  dbTableName = "rnaseqdbTableName",
+  df.data = "df.data.to.upload",
+  db.col.parameter.list = list(
+      "VARCHAR(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("gene_description"),
+      "VARCHAR(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("ENSG", "ENSMUSG", "hgnc_symbol", "mgi_symbol", "uniprot", "entrezgene", "display_ptm", "^sequence_window", "p_site_env", "for_GSEA_gene_chip", "associated_gene_name", "gene_type"),
+      "VARCHAR(1) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("ppos", "amino_acid", "charge", "known_site"),
+      "BIGINT(8) NULL DEFAULT NULL" = c("row_names"),
+      "INT(8) NULL DEFAULT NULL" = c("row_id", "cluster_order", "cluster_id", "count_cut_off", "^position$", "raw_counts"),
+      "DECIMAL(6,3) NULL DEFAULT NULL" = c("norm_counts", "NES", "logFC", "lg2_avg", "intensity", "^int", "iBAQ", "^localization_prob$"),
+      "DECIMAL(6,5) NULL DEFAULT NULL" = c("padj", "pvalue", "^pep$")
+  ),
+  increment = 5000,
+  new.table = FALSE,
+  first.row.name.index = 1,
+  startOnlyWithConnectionCount1 = FALSE,
+  cols2Index = NULL,
+  indexName = NULL,
+  mode = "MySQL",
+  addRowNamesColumn = TRUE
+) {
+    if (sum(nchar(names(df.data)) > 64) > 0) {
         print("Table names clipped to 64 characters.")
         names(df.data) <- substr(names(df.data), 1, 64)
     }
 
 
-    if (startOnlyWithConnectionCount1){
-
+    if (startOnlyWithConnectionCount1) {
         ## helper function ##
-        getConnectonCount <- function(
-            user= "user",
-            password = "password",
-            dbname = "prim.data.db",
-            host = "host",
-            port = 6008){
-
-            if (mode == "SQLite"){
-
+        getConnectonCount <- function(user = "user",
+                                      password = "password",
+                                      dbname = "prim.data.db",
+                                      host = "host",
+                                      port = 6008) {
+            if (mode == "SQLite") {
                 dbDB <- DBI::dbConnect(
                     drv = RSQLite::SQLite()
                 )
-
             } else {
-
                 dbDB <- DBI::dbConnect(
                     drv = RMySQL::MySQL(),
                     user = user,
                     password = password,
                     host = host,
                     port = port
-
                 )
-
             }
-
 
 
             connectionCount <- as.numeric(
@@ -325,60 +307,52 @@ upload.datatable.to.database <- function(
         }
 
         connectionCount <- getConnectonCount(
-            user= user,
+            user = user,
             password = password,
             dbname = prim.data.db,
             host = host,
             port = port
         )
 
-        while (connectionCount > 2){
+        while (connectionCount > 2) {
             print(paste(connectionCount, "connections open. Sleep 30 seconds and try again."))
 
             Sys.sleep(30)
 
 
             connectionCount <- getConnectonCount(
-                user= user,
+                user = user,
                 password = password,
                 dbname = prim.data.db,
                 host = host,
                 port = port
             )
-
-
         }
-
     }
 
     ## Uploading of data frame to database. Happens only if all columns are defined ##
     # library(RMySQL)
     ## Connect to MySQL to check existence of database ##
-    if (mode == "SQLite"){
-
-        prim.data.dbPath <- unlist(strsplit(prim.data.db, "/"))[1:(length(unlist(strsplit(prim.data.db, "/")))-1)]
+    if (mode == "SQLite") {
+        prim.data.dbPath <- unlist(strsplit(prim.data.db, "/"))[1:(length(unlist(strsplit(prim.data.db, "/"))) - 1)]
         prim.data.dbPath <- paste0(prim.data.dbPath, collapse = "/")
 
-        if (!dir.exists(prim.data.dbPath)){
+        if (!dir.exists(prim.data.dbPath)) {
             dir.create(prim.data.dbPath, recursive = T)
         }
 
         dbDB <- DBI::dbConnect(
             drv = RSQLite::SQLite(),
-            dbname=prim.data.db
+            dbname = prim.data.db
         )
-
-
-
     } else {
-
         dbDB <- DBI::dbConnect(
             drv = RMySQL::MySQL(),
             user = user,
             password = password,
             host = host,
             port = port,
-            #dbname=prim.data.db,
+            # dbname=prim.data.db,
             new.table = TRUE
         )
 
@@ -391,32 +365,28 @@ upload.datatable.to.database <- function(
                 sep = ""
             )
         )
-
     }
-
-
-
 
 
     RMySQL::dbDisconnect(dbDB)
 
     ## Ensure that df.data has a row_names column ##
-    if (addRowNamesColumn){
-        df.data[["row_names"]] <- first.row.name.index:(first.row.name.index+nrow(df.data)-1)
+    if (addRowNamesColumn) {
+        df.data[["row_names"]] <- first.row.name.index:(first.row.name.index + nrow(df.data) - 1)
     }
 
     ## Check if all columns are assigned in db.col.parameter.list ##
-    all.col.string.vec <- as.vector(do.call('c', db.col.parameter.list))
+    all.col.string.vec <- as.vector(do.call("c", db.col.parameter.list))
 
     ## Create a vector that contains all col names that contain at least in part the string in all.cols.vec
 
     ###############################################################################
     ## Function start                                                            ##
-    get.all.col.names.with.these.strings <- function(all.col.string.vec){
-        all.assigned.cols <- vector(mode="character", length=0)
-        for (i in 1:length(all.col.string.vec)){
+    get.all.col.names.with.these.strings <- function(all.col.string.vec) {
+        all.assigned.cols <- vector(mode = "character", length = 0)
+        for (i in 1:length(all.col.string.vec)) {
             pos <- grep(all.col.string.vec[i], names(df.data))
-            if (length(pos) > 0){
+            if (length(pos) > 0) {
                 all.assigned.cols <- append(all.assigned.cols, names(df.data)[pos])
             }
         }
@@ -430,47 +400,42 @@ upload.datatable.to.database <- function(
     ## Ensure that all database columns are assigned ##
     not.assigned <- names(df.data)[!(names(df.data) %in% all.assigned.cols)]
 
-    if (length(not.assigned) == 0){
+    if (length(not.assigned) == 0) {
         print("All database columns are defined. Uploading to database...")
     } else {
         print(
             paste0(
                 "The following database columns have not been defined: ",
                 paste(not.assigned,
-                      collapse = ', '
+                    collapse = ", "
                 ),
-                ". Datatable completed.")
+                ". Datatable completed."
+            )
         )
         stop(not.assigned)
     }
 
 
-
     ## Establish connection ##
-    if (mode == "SQLite"){
-
+    if (mode == "SQLite") {
         dbDB <- DBI::dbConnect(
             drv = RSQLite::SQLite(),
-            dbname=prim.data.db
+            dbname = prim.data.db
         )
-
     } else {
-
         dbDB <- DBI::dbConnect(
             drv = RMySQL::MySQL(),
             user = user,
             password = password,
             host = host,
             port = port,
-            dbname=prim.data.db
+            dbname = prim.data.db
         )
-
     }
 
 
-
     ## Remove all tables with the same name from db ##
-    if (new.table){
+    if (new.table) {
         res <- DBI::dbExecute(
             dbDB,
             paste(
@@ -483,117 +448,116 @@ upload.datatable.to.database <- function(
     }
 
     ## Upload up to increment rows in one go ##
-    iter <- nrow(df.data)%/%increment
-    if (nrow(df.data)%%increment != 0){
+    iter <- nrow(df.data) %/% increment
+    if (nrow(df.data) %% increment != 0) {
         iter <- iter + 1
     }
 
     totalRows <- nrow(df.data)
 
-    for (i in 1:iter){
-        if (nrow(df.data) > increment){
+    for (i in 1:iter) {
+        if (nrow(df.data) > increment) {
             limit <- increment
         } else {
             limit <- nrow(df.data)
         }
-        df.temp <- df.data[1:limit,]
-        df.data <- df.data[(increment+1):nrow(df.data),]
+        df.temp <- df.data[1:limit, ]
+        df.data <- df.data[(increment + 1):nrow(df.data), ]
 
-        uploaded = FALSE
-        while (!uploaded){
-            tryCatch({
-                biologicSeqTools2::killDbConnections()
+        uploaded <- FALSE
+        while (!uploaded) {
+            tryCatch(
+                {
+                    biologicSeqTools2::killDbConnections()
 
-                ## Establish connection ##
-                if (mode == "SQLite"){
+                    ## Establish connection ##
+                    if (mode == "SQLite") {
+                        dbDB <- DBI::dbConnect(
+                            drv = RSQLite::SQLite(),
+                            dbname = prim.data.db
+                        )
+                    } else {
+                        dbDB <- DBI::dbConnect(
+                            drv = RMySQL::MySQL(),
+                            user = user,
+                            password = password,
+                            host = host,
+                            port = port,
+                            dbname = prim.data.db
+                        )
+                    }
 
-                    dbDB <- DBI::dbConnect(
-                        drv = RSQLite::SQLite(),
-                        dbname=prim.data.db
+
+                    ## Upload new dataframe to database ##
+                    res <- DBI::dbWriteTable(
+                        dbDB,
+                        dbTableName,
+                        df.temp,
+                        row.names = FALSE,
+                        append = TRUE,
+                        overwrite = FALSE
                     )
 
-                } else {
-
-                    dbDB <- DBI::dbConnect(
-                        drv = RMySQL::MySQL(),
-                        user = user,
-                        password = password,
-                        host = host,
-                        port = port,
-                        dbname=prim.data.db
-                    )
-
+                    RMySQL::dbDisconnect(dbDB)
+                    uploaded <- TRUE
+                    # dbDisconnect(dbDB)
+                },
+                error = function(e) {
+                    cat("Upload errror :", conditionMessage(e), "\n")
                 }
-
-
-                ## Upload new dataframe to database ##
-                res <- DBI::dbWriteTable(
-                    dbDB,
-                    dbTableName,
-                    df.temp,
-                    row.names = FALSE,
-                    append = TRUE,
-                    overwrite = FALSE
-                )
-
-                RMySQL::dbDisconnect(dbDB)
-                uploaded = TRUE
-                #dbDisconnect(dbDB)
-            }, error=function(e){cat("Upload errror :",conditionMessage(e), "\n")})
+            )
         }
 
-        print(paste0(i * increment, " rows out of ",totalRows," processed..."))
+        print(paste0(i * increment, " rows out of ", totalRows, " processed..."))
         ## Connect to database for dbtable upload  ##
     }
 
     print("Processing successfully completed")
     ####################################################
     ## Function alterDBtable
-    alterDBtable <- function(
-        cmd.string = "mysql command",
-        user = "user",
-        password = "password",
-        dbname = "prim.data.db",
-        host = "host",
-        port = 6008
-    ){
+    alterDBtable <- function(cmd.string = "mysql command",
+                             user = "user",
+                             password = "password",
+                             dbname = "prim.data.db",
+                             host = "host",
+                             port = 6008) {
         ## Establish connection ##
-        if (mode == "SQLite"){
-
+        if (mode == "SQLite") {
             dbDB <- DBI::dbConnect(
                 drv = RSQLite::SQLite(),
-                dbname=prim.data.db
+                dbname = prim.data.db
             )
-
         } else {
-
             dbDB <- DBI::dbConnect(
                 drv = RMySQL::MySQL(),
                 user = user,
                 password = password,
                 host = host,
                 port = port,
-                dbname=prim.data.db
+                dbname = prim.data.db
             )
-
         }
 
 
-        tryCatch({
-            DBI::dbExecute(
-                dbDB,
-                cmd.string
-            )}, error=function(e) {paste0("Alter not executed. cmd.vector[", i, "]")})
+        tryCatch(
+            {
+                DBI::dbExecute(
+                    dbDB,
+                    cmd.string
+                )
+            },
+            error = function(e) {
+                paste0("Alter not executed. cmd.vector[", i, "]")
+            }
+        )
 
         RMySQL::dbDisconnect(dbDB)
-
-
     }
 
     ## End of function ##
     ######################
-    mysql.cmd = ""
-    if (new.table){
+    mysql.cmd <- ""
+    if (new.table) {
         alterDBtable(
             cmd.string = paste(
                 "ALTER TABLE `",
@@ -632,8 +596,6 @@ upload.datatable.to.database <- function(
         )
 
 
-
-
         ###############################################################################
         ## Characterize and define secondary database columns                        ##
         for (i in 1:length(db.col.parameter.list)) {
@@ -645,7 +607,7 @@ upload.datatable.to.database <- function(
                 print(
                     paste0(
                         "Assigned ",
-                        paste0(cols.in.class, collapse = ', '),
+                        paste0(cols.in.class, collapse = ", "),
                         " as ",
                         descriptor, "."
                     )
@@ -678,32 +640,30 @@ upload.datatable.to.database <- function(
                     port = port
                 )
             }
-            #print(alteration.string)
-            mysql.cmd <- append(mysql.cmd,
-                                alteration.string)
+            # print(alteration.string)
+            mysql.cmd <- append(
+                mysql.cmd,
+                alteration.string
+            )
 
-            #dbGetQuery(dbDB,
+            # dbGetQuery(dbDB,
             #           alteration.string)
-
-
         }
-
     }
     ## End characterize and define secondary database columns                  ##
     #############################################################################
     ## Add index based on row namems ##
 
-    if (length(cols2Index) > 0){
-        for (i in 1:length(cols2Index)){
+    if (length(cols2Index) > 0) {
+        for (i in 1:length(cols2Index)) {
             print("...indexing...")
 
 
             ## Get all existing indixes
-            if (mode == "SQLite"){
-
+            if (mode == "SQLite") {
                 dbDB <- DBI::dbConnect(
                     drv = RSQLite::SQLite(),
-                    dbname=prim.data.db
+                    dbname = prim.data.db
                 )
 
                 ## get all existing indeces
@@ -714,89 +674,88 @@ upload.datatable.to.database <- function(
                 indexVec <- as.vector(DBI::dbGetQuery(
                     dbDB,
                     listCmd
-                )[,1])
-
+                )[, 1])
             }
 
-            if (!is.null(indexName)){
-                if (!is.na(indexName[i])){
+            if (!is.null(indexName)) {
+                if (!is.na(indexName[i])) {
                     indexCmdName <- indexName[i]
                 } else {
-                    indexCmdName <- paste0("idx_",cols2Index[i])
+                    indexCmdName <- paste0("idx_", cols2Index[i])
                 }
             } else {
-                indexCmdName <- paste0("idx_",cols2Index[i])
+                indexCmdName <- paste0("idx_", cols2Index[i])
             }
 
 
-            if (mode == "SQLite"){
-                while (sum(indexCmdName %in% indexVec) > 0){
+            if (mode == "SQLite") {
+                while (sum(indexCmdName %in% indexVec) > 0) {
                     indexCmdName <- paste0(indexCmdName, sample(9, 1))
                 }
             }
 
-            cmd.string <- paste0("CREATE INDEX ",indexCmdName," ON ",dbTableName," (",cols2Index[i],")")
+            cmd.string <- paste0("CREATE INDEX ", indexCmdName, " ON ", dbTableName, " (", cols2Index[i], ")")
 
 
             ## Establish connection ##
-            if (mode == "SQLite"){
-
+            if (mode == "SQLite") {
                 dbDB <- DBI::dbConnect(
                     drv = RSQLite::SQLite(),
-                    dbname=prim.data.db
+                    dbname = prim.data.db
                 )
 
                 ## get all existing indeces
-                 listCmd <- paste0(
-                     "SELECT name FROM sqlite_master WHERE type = 'index';"
-                 )
+                listCmd <- paste0(
+                    "SELECT name FROM sqlite_master WHERE type = 'index';"
+                )
 
-                 indexVec <- DBI::dbGetQuery(
-                     dbDB,
-                     listCmd
-                 )
-
+                indexVec <- DBI::dbGetQuery(
+                    dbDB,
+                    listCmd
+                )
             } else {
-
                 dbDB <- DBI::dbConnect(
                     drv = RMySQL::MySQL(),
                     user = user,
                     password = password,
                     host = host,
                     port = port,
-                    dbname=prim.data.db
+                    dbname = prim.data.db
                 )
-
             }
 
 
-
-            tryCatch({
-                DBI::dbExecute(
-                    dbDB,
-                    cmd.string
-                )}, error=function(e) {stop(paste0("Database table not uploaded. Problem adding index ",cols2Index[i],"."))})
+            tryCatch(
+                {
+                    DBI::dbExecute(
+                        dbDB,
+                        cmd.string
+                    )
+                },
+                error = function(e) {
+                    stop(paste0("Database table not uploaded. Problem adding index ", cols2Index[i], "."))
+                }
+            )
 
             DBI::dbDisconnect(dbDB)
 
-            print(paste0("Datatable ", dbTableName, " successfully uploaded and column(s) ",paste(cols2Index, collapse = " ")," indexed."))
+            print(paste0("Datatable ", dbTableName, " successfully uploaded and column(s) ", paste(cols2Index, collapse = " "), " indexed."))
         }
     }
     return(mysql.cmd)
 }
 
 
+# RENAME TABLE p131_rna_seq_table_part_1 TO p131_rna_seq_table
+# INSERT INTO p131_rna_seq_table SELECT * FROM p131_rna_seq_table_part_2;
+# INSERT INTO p131_rna_seq_table SELECT * FROM p131_rna_seq_table_part_3;
+# INSERT INTO p131_rna_seq_table SELECT * FROM p131_rna_seq_table_part_4;
+# INSERT INTO p131_rna_seq_table SELECT * FROM p131_rna_seq_table_part_5;
 
-#RENAME TABLE p131_rna_seq_table_part_1 TO p131_rna_seq_table
-#INSERT INTO p131_rna_seq_table SELECT * FROM p131_rna_seq_table_part_2;
-#INSERT INTO p131_rna_seq_table SELECT * FROM p131_rna_seq_table_part_3;
-#INSERT INTO p131_rna_seq_table SELECT * FROM p131_rna_seq_table_part_4;
-#INSERT INTO p131_rna_seq_table SELECT * FROM p131_rna_seq_table_part_5;
-
-#DROP TABLE p131_rna_seq_table_part_2;
-#DROP TABLE p131_rna_seq_table_part_3;
-#DROP TABLE p131_rna_seq_table_part_4;
-#DROP TABLE p131_rna_seq_table_part_5;
+# DROP TABLE p131_rna_seq_table_part_2;
+# DROP TABLE p131_rna_seq_table_part_3;
+# DROP TABLE p131_rna_seq_table_part_4;
+# DROP TABLE p131_rna_seq_table_part_5;
 
 ## End of function                                                           ##
 ###############################################################################
@@ -814,15 +773,13 @@ upload.datatable.to.database <- function(
 #'
 import.db.table.from.db <- function(dbtable = "interpro_categori",
                                     dbname = "reference_categories_db_new",
-                                    user     = "boeings",
+                                    user = "boeings",
                                     password = "",
-                                    host     = "www.biologic-db.org",
-                                    port = 6008
-){
+                                    host = "www.biologic-db.org",
+                                    port = 6008) {
     ## Helper function ##
     oldw <- getOption("warn")
     options(warn = -1)
-
 
 
     ## End helper function ##
@@ -830,34 +787,34 @@ import.db.table.from.db <- function(dbtable = "interpro_categori",
 
     library(RMySQL)
     ## Create connection
-    dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname=dbname)
+    dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname = dbname)
     ## Get number of expected rows from query ##
-    nrows.to.download <- dbGetQuery(dbDB, paste0("SELECT COUNT(*) FROM ",dbtable))
-
+    nrows.to.download <- dbGetQuery(dbDB, paste0("SELECT COUNT(*) FROM ", dbtable))
 
 
     dbDisconnect(dbDB)
-    download = TRUE
-    i=1
+    download <- TRUE
+    i <- 1
     while (download) {
-        dbDB <- dbConnect(MySQL(), user = user, password = password, host = host,  port = port, dbname=dbname)
-        out <- tryCatch({
-            df.data = dbGetQuery(dbDB, paste0("SELECT DISTINCT * FROM ", dbtable))
-        },
-        error=function() {
-            message("Database error")
-            # Choose a return value in case of error
-        }
+        dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname = dbname)
+        out <- tryCatch(
+            {
+                df.data <- dbGetQuery(dbDB, paste0("SELECT DISTINCT * FROM ", dbtable))
+            },
+            error = function() {
+                message("Database error")
+                # Choose a return value in case of error
+            }
         )
 
         dbDisconnect(dbDB)
-        if (nrow(df.data) == nrows.to.download){
-            download = FALSE
+        if (nrow(df.data) == nrows.to.download) {
+            download <- FALSE
             print(paste0(nrow(df.data), " of ", nrows.to.download, " rows downloaded."))
         } else {
             print(paste0("Expected: ", nrows.to.download, ". Downloaded: ", nrow(df.data), ". "))
             print(paste0("Download failed for the ", i, " time. Try again..."))
-            i = i+1
+            i <- i + 1
         }
     }
     options(warn = oldw)
@@ -1139,16 +1096,16 @@ import.db.table.from.db <- function(dbtable = "interpro_categori",
 #'
 #'
 listExistingProjects <- function(
-    user     = "boeings",
-    password = "",
-    host     = "www.biologic-db.org",
-    port     = 6008,
-    dbname = "reference_categories_db_new",
-    dbtable = "project_description_table"
-){
+  user = "boeings",
+  password = "",
+  host = "www.biologic-db.org",
+  port = 6008,
+  dbname = "reference_categories_db_new",
+  dbtable = "project_description_table"
+) {
     library(RMySQL)
-    dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname=dbname)
-    ResVec = sort(as.vector(dbGetQuery(dbDB, paste0("SELECT DISTINCT project_name FROM ", dbtable))[,1]))
+    dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname = dbname)
+    ResVec <- sort(as.vector(dbGetQuery(dbDB, paste0("SELECT DISTINCT project_name FROM ", dbtable))[, 1]))
     dbDisconnect(dbDB)
     return(ResVec)
 }
@@ -1167,13 +1124,13 @@ listExistingProjects <- function(
 #'
 #'
 createNewProject <- function(
-    dbname = "reference_categories_db_new",
-    dbtable = "project_description_table",
-    password = db.pwd,
-    project_name = "G2 Cell Cycle Checkpoint",
-    project_lab = ";Parker;",
-    project_description = "This project investigates the influence of protein kinase C variants on the G2 cell cycle checkpoint."
-){
+  dbname = "reference_categories_db_new",
+  dbtable = "project_description_table",
+  password = db.pwd,
+  project_name = "G2 Cell Cycle Checkpoint",
+  project_lab = ";Parker;",
+  project_description = "This project investigates the influence of protein kinase C variants on the G2 cell cycle checkpoint."
+) {
     # Retrieve list of existing projects
     dfProjectTable <- import.db.table.from.db(
         dbname = dbname,
@@ -1202,7 +1159,7 @@ createNewProject <- function(
     cols <- names(dfProjectTable)
     NewRow <- data.frame(t(unlist(sapply(cols, function(x) get(x)))))
 
-    if (sum(!(names(NewRow) %in% names(dfProjectTable))) == 0){
+    if (sum(!(names(NewRow) %in% names(dfProjectTable))) == 0) {
         dfProjectTable <- rbind(
             dfProjectTable,
             NewRow
@@ -1222,7 +1179,6 @@ createNewProject <- function(
             "VARCHAR(255) CHARACTER SET utf8 COLLATE utf8_general_ci" = c("project_name"),
             "TEXT CHARACTER SET utf8 COLLATE utf8_general_ci" = c("project_description"),
             "BIGINT(8) NULL DEFAULT NULL" = c("row_names")
-
         ),
         new.table = TRUE
     )
@@ -1242,27 +1198,27 @@ createNewProject <- function(
 #'
 #'
 addProject2ProjectTable <- function(
-    dbname = "reference_categories_db_new",
-    dbtable = "project_db_table",
-    password = db.pwd,
-    experiment_id= project_id,
-    experiment_question = "Which genes are candidates for G2M checkpoint regulation?",
-    experiment_description = "<b>RNAi screen</b> for genes that affect the G2M checkpoint",
-    experiment_owner = ";Katharina Deiss;Nicola Longwood;",
-    experiment_lab = paste0(";",labname,";"),
-    experiment_viewers = paste0(";", paste(user_ids, collapse = ";"),";"),
-    experiment_project = ";G2 Cell Cycle Checkpoint;",
-    experiment_type = experiment.type,
-    experiment_details = "Experimental details will follow here",
-    experiment_x_coordinate = ";Screen;",
-    experiment_x_coordinate_unit = "condition",
-    experiment_link = paste0(
-        "<a href='../",
-        project_id,
-        "/report.php' class='btn btn-success btn-lg' role='button'>Primary Data &raquo;</a>"
-    ),
-    experiment_title = ""
-){
+  dbname = "reference_categories_db_new",
+  dbtable = "project_db_table",
+  password = db.pwd,
+  experiment_id = project_id,
+  experiment_question = "Which genes are candidates for G2M checkpoint regulation?",
+  experiment_description = "<b>RNAi screen</b> for genes that affect the G2M checkpoint",
+  experiment_owner = ";Katharina Deiss;Nicola Longwood;",
+  experiment_lab = paste0(";", labname, ";"),
+  experiment_viewers = paste0(";", paste(user_ids, collapse = ";"), ";"),
+  experiment_project = ";G2 Cell Cycle Checkpoint;",
+  experiment_type = experiment.type,
+  experiment_details = "Experimental details will follow here",
+  experiment_x_coordinate = ";Screen;",
+  experiment_x_coordinate_unit = "condition",
+  experiment_link = paste0(
+      "<a href='../",
+      project_id,
+      "/report.php' class='btn btn-success btn-lg' role='button'>Primary Data &raquo;</a>"
+  ),
+  experiment_title = ""
+) {
     # Retrieve list of existing projects
     dfProjectTable <- import.db.table.from.db(
         dbname = "reference_categories_db_new",
@@ -1270,7 +1226,7 @@ addProject2ProjectTable <- function(
         password = password
     )
 
-    dfProjectTable <- dfProjectTable[dfProjectTable$experiment_id != "",]
+    dfProjectTable <- dfProjectTable[dfProjectTable$experiment_id != "", ]
     dfProjectTable$row_names <- NULL
 
     ## Make safety copy ##
@@ -1291,7 +1247,7 @@ addProject2ProjectTable <- function(
     cols <- names(dfProjectTable)
     NewRow <- data.frame(t(unlist(sapply(cols, function(x) get(x)))))
 
-    if (sum(!(names(NewRow) %in% names(dfProjectTable))) == 0){
+    if (sum(!(names(NewRow) %in% names(dfProjectTable))) == 0) {
         dfProjectTable <- rbind(
             dfProjectTable,
             NewRow
@@ -1310,11 +1266,9 @@ addProject2ProjectTable <- function(
             "VARCHAR(255) CHARACTER SET utf8 COLLATE utf8_general_ci" = c("experiment_"),
             "TEXT CHARACTER SET utf8 COLLATE utf8_general_ci" = c("experiment_description", "experiment_details"),
             "BIGINT(8) NULL DEFAULT NULL" = c("row_names")
-
         ),
         new.table = TRUE
     )
-
 }
 
 
@@ -1334,14 +1288,13 @@ addProject2ProjectTable <- function(
 #'
 #'
 list.db.tables.in.db <- function(dbname = "reference_categories_db_new",
-                                 user     = "boeings",
+                                 user = "boeings",
                                  password = "",
-                                 host     = "www.biologic-db.org",
-                                 port     = 6008
-){
+                                 host = "www.biologic-db.org",
+                                 port = 6008) {
     library(RMySQL)
-    dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname=dbname)
-    table.vector = sort(as.vector(dbGetQuery(dbDB, "SHOW TABLES")[,1]))
+    dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname = dbname)
+    table.vector <- sort(as.vector(dbGetQuery(dbDB, "SHOW TABLES")[, 1]))
     dbDisconnect(dbDB)
     return(table.vector)
 }
@@ -1361,30 +1314,25 @@ list.db.tables.in.db <- function(dbname = "reference_categories_db_new",
 #'
 list.db.table.col.names <- function(dbtable = "interpro_categori",
                                     dbname = "reference_categories_db_new",
-                                    user     = "boeings",
+                                    user = "boeings",
                                     password = "",
-                                    host     = "www.biologic-db.org",
-                                    port     = 6008
-){
+                                    host = "www.biologic-db.org",
+                                    port = 6008) {
     library(RMySQL)
-    dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname=dbname)
-    column.vector = sort(as.vector(dbGetQuery(dbDB, paste0("SHOW COLUMNS in ",dbtable))[,1]))
+    dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname = dbname)
+    column.vector <- sort(as.vector(dbGetQuery(dbDB, paste0("SHOW COLUMNS in ", dbtable))[, 1]))
     dbDisconnect(dbDB)
     return(column.vector)
 }
 
 ## Usage
 # wrap a dataframe directory
-##excel(cars)
+## excel(cars)
 
 # Or pipe output with dplyr
 ## cars %>% excel()
 
 ##
-
-
-
-
 
 
 ###############################################################################
@@ -1606,36 +1554,33 @@ list.db.table.col.names <- function(dbtable = "interpro_categori",
 # Maximum length for maria db username is 16 #
 
 assignDbUsersAndPrivileges <- function(
-    accessFilePath = shinyDataPath,
-    hostDbUrl = "10.27.241.82",
-    port = 6008,
-    appUserName = substr(paste0(project_id, "_aUser"), 1, 15),
-    geneDefault = NULL,
-    domains = c("shiny-bioinformatics.crick.ac.uk", "10.%"),
-    dbname = "prim.data.db",
-    tables = c("coordTb" = PCAdbTableName,"exprTb" = expDbTable,"geneTb" = geneTb),
-    recreateProjectUser = TRUE,
-    dbAdminUser = "boeings",
-    dbAdminPwd = "db.pwd",
-    dataMode = "MySQL"
+  accessFilePath = shinyDataPath,
+  hostDbUrl = "10.27.241.82",
+  port = 6008,
+  appUserName = substr(paste0(project_id, "_aUser"), 1, 15),
+  geneDefault = NULL,
+  domains = c("shiny-bioinformatics.crick.ac.uk", "10.%"),
+  dbname = "prim.data.db",
+  tables = c("coordTb" = PCAdbTableName, "exprTb" = expDbTable, "geneTb" = geneTb),
+  recreateProjectUser = TRUE,
+  dbAdminUser = "boeings",
+  dbAdminPwd = "db.pwd",
+  dataMode = "MySQL"
 ) {
-
     ## Maximum length for app user name is 16
     appUserName <- substr(appUserName, 1, 15)
 
     ############################
     ## Helper function
-    doQuery <- function(
-        user = "db.user",
-        password = "db.upload.pwd",
-        host = "host",
-        port = port,
-        dbname = "primDataDB",
-        query = "mysql db query",
-        #existingAccessFileName = existingAccessFileName
-        resOut = FALSE,
-        geneDefault = NULL
-    ){
+    doQuery <- function(user = "db.user",
+                        password = "db.upload.pwd",
+                        host = "host",
+                        port = port,
+                        dbname = "primDataDB",
+                        query = "mysql db query",
+                        # existingAccessFileName = existingAccessFileName
+                        resOut = FALSE,
+                        geneDefault = NULL) {
         library(RMySQL)
         dbDB <- dbConnect(
             drv = RMySQL::MySQL(),
@@ -1652,27 +1597,26 @@ assignDbUsersAndPrivileges <- function(
 
 
         DBI::dbDisconnect(dbDB)
-        if (resOut){
+        if (resOut) {
             return(res)
         }
-
     }
 
 
-    if (file.exists(paste0(accessFilePath, "db.txt"))){
-        df <- read.delim(paste0(accessFilePath, "db.txt"), header = T, sep="\t", stringsAsFactors = F)
+    if (file.exists(paste0(accessFilePath, "db.txt"))) {
+        df <- read.delim(paste0(accessFilePath, "db.txt"), header = T, sep = "\t", stringsAsFactors = F)
         sPwd <- as.vector(df$id2)
         sUser <- as.vector(df$id)
     } else {
         sUser <- substr(appUserName, 1, 30)
-        sPwd <-c(2:9,letters,LETTERS)
-        sPwd <- paste(sample(sPwd,8),collapse="")
+        sPwd <- c(2:9, letters, LETTERS)
+        sPwd <- paste(sample(sPwd, 8), collapse = "")
     }
 
-    if (!file.exists(paste0(accessFilePath, "db.txt"))){
+    if (!file.exists(paste0(accessFilePath, "db.txt"))) {
         ## Create user in db
         for (k in 1:length(domains)) {
-            query0 <- paste0("SELECT User, Host FROM mysql.user WHERE User = '",sUser,"' AND Host = '",domains[k],"';")
+            query0 <- paste0("SELECT User, Host FROM mysql.user WHERE User = '", sUser, "' AND Host = '", domains[k], "';")
 
             res <- doQuery(
                 user = dbAdminUser,
@@ -1681,13 +1625,13 @@ assignDbUsersAndPrivileges <- function(
                 port = port,
                 dbname = dbname,
                 query = query0,
-                #existingAccessFileName = existingAccessFileName
+                # existingAccessFileName = existingAccessFileName
                 resOut = TRUE
             )
 
-            if (nrow(res) > 0){
-                query0a <- paste0("DROP USER '",sUser,"'@'",domains[k],"';")
-                #doQuery(Obio, query = query0a)
+            if (nrow(res) > 0) {
+                query0a <- paste0("DROP USER '", sUser, "'@'", domains[k], "';")
+                # doQuery(Obio, query = query0a)
 
                 doQuery(
                     user = dbAdminUser,
@@ -1696,7 +1640,7 @@ assignDbUsersAndPrivileges <- function(
                     port = port,
                     dbname = dbname,
                     query = query0a,
-                    #existingAccessFileName = existingAccessFileName
+                    # existingAccessFileName = existingAccessFileName
                     resOut = FALSE
                 )
             }
@@ -1704,7 +1648,7 @@ assignDbUsersAndPrivileges <- function(
             query1 <- paste0(
                 "CREATE USER '",
                 sUser,
-                "'@'",domains[k],"' IDENTIFIED BY '",
+                "'@'", domains[k], "' IDENTIFIED BY '",
                 sPwd,
                 "';"
             )
@@ -1716,7 +1660,7 @@ assignDbUsersAndPrivileges <- function(
                 post = port,
                 dbname = dbname,
                 query = query1,
-                #existingAccessFileName = existingAccessFileName
+                # existingAccessFileName = existingAccessFileName
                 resOut = FALSE
             )
         } # End for k-loop user fix
@@ -1740,11 +1684,11 @@ assignDbUsersAndPrivileges <- function(
             port = port
         )
 
-        if (!file.exists(accessFilePath)){
+        if (!file.exists(accessFilePath)) {
             dir.create(accessFilePath, recursive = T)
         }
 
-        write.table(dfID, paste0(accessFilePath, "db.txt"), row.names = F, sep="\t")
+        write.table(dfID, paste0(accessFilePath, "db.txt"), row.names = F, sep = "\t")
         ## Done making password file
     }
 
@@ -1753,10 +1697,10 @@ assignDbUsersAndPrivileges <- function(
 
     ###########################################################################
     ## GRANT access to the app user to all relevant tables                   ##
-    for (i in 1:length(tables)){
-        for (k in 1:length(domains)){
+    for (i in 1:length(tables)) {
+        for (k in 1:length(domains)) {
             query7 <- paste0(
-                "GRANT SELECT on ", dbname,".",tables[i], " TO '",sUser,"'@'",domains[k],"';"
+                "GRANT SELECT on ", dbname, ".", tables[i], " TO '", sUser, "'@'", domains[k], "';"
             )
 
             doQuery(
@@ -1766,14 +1710,13 @@ assignDbUsersAndPrivileges <- function(
                 port = port,
                 dbname = dbname,
                 query = query7,
-                #existingAccessFileName = existingAccessFileName
+                # existingAccessFileName = existingAccessFileName
                 resOut = FALSE
             )
         }
     }
     ## Done                                                                  ##
     ###########################################################################
-
 }
 ## End of function assignDbUsersAndPrivileges                                ##
 ###############################################################################
@@ -1792,41 +1735,38 @@ assignDbUsersAndPrivileges <- function(
 
 
 uploadDbTableInfile <- function(
-    host = NULL,
-    port = 6008,
-    user = NULL,
-    password = NULL,
-    prim.data.db = "project.database",
-    dbTableName = "rnaseqdbTableName",
-    df.data = "df.data.to.upload",
-    db.col.parameter.list = list(
-        "VARCHAR(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("gene_description"),
-        "VARCHAR(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("ENSG", "ENSMUSG", "hgnc_symbol", "mgi_symbol", "uniprot", "entrezgene","display_ptm", "^sequence_window", "p_site_env","for_GSEA_gene_chip","associated_gene_name", "gene_type"),
-        "VARCHAR(1) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("ppos", "amino_acid", "charge","known_site"),
-        "BIGINT(8) NULL DEFAULT NULL" = c("row_names"),
-        "INT(8) NULL DEFAULT NULL" = c("row_id", "cluster_order","cluster_id", "count_cut_off", "^position$", "raw_counts"),
-        "DECIMAL(6,3) NULL DEFAULT NULL" = c("norm_counts", "NES", "logFC", "lg2_avg", "intensity", "^int", "iBAQ","^localization_prob$"),
-        "DECIMAL(6,5) NULL DEFAULT NULL" = c("padj", "pvalue","^pep$")
-    ),
-    new.table = TRUE,
-    cols2Index = NULL,
-    indexName = NULL,
-    mode = "MySQL",
-    tempFileName = "temp.upload.csv"
-
-){
+  host = NULL,
+  port = 6008,
+  user = NULL,
+  password = NULL,
+  prim.data.db = "project.database",
+  dbTableName = "rnaseqdbTableName",
+  df.data = "df.data.to.upload",
+  db.col.parameter.list = list(
+      "VARCHAR(255) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("gene_description"),
+      "VARCHAR(50) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("ENSG", "ENSMUSG", "hgnc_symbol", "mgi_symbol", "uniprot", "entrezgene", "display_ptm", "^sequence_window", "p_site_env", "for_GSEA_gene_chip", "associated_gene_name", "gene_type"),
+      "VARCHAR(1) CHARACTER SET latin1 COLLATE latin1_swedish_ci" = c("ppos", "amino_acid", "charge", "known_site"),
+      "BIGINT(8) NULL DEFAULT NULL" = c("row_names"),
+      "INT(8) NULL DEFAULT NULL" = c("row_id", "cluster_order", "cluster_id", "count_cut_off", "^position$", "raw_counts"),
+      "DECIMAL(6,3) NULL DEFAULT NULL" = c("norm_counts", "NES", "logFC", "lg2_avg", "intensity", "^int", "iBAQ", "^localization_prob$"),
+      "DECIMAL(6,5) NULL DEFAULT NULL" = c("padj", "pvalue", "^pep$")
+  ),
+  new.table = TRUE,
+  cols2Index = NULL,
+  indexName = NULL,
+  mode = "MySQL",
+  tempFileName = "temp.upload.csv"
+) {
     ############################
     ## Helper function
-    doQuery <- function(
-        user = "db.user",
-        password = "db.upload.pwd",
-        host = "host",
-        port = port,
-        dbname = "primDataDB",
-        query = "mysql db query",
-        #existingAccessFileName = existingAccessFileName
-        resOut = FALSE
-    ){
+    doQuery <- function(user = "db.user",
+                        password = "db.upload.pwd",
+                        host = "host",
+                        port = port,
+                        dbname = "primDataDB",
+                        query = "mysql db query",
+                        # existingAccessFileName = existingAccessFileName
+                        resOut = FALSE) {
         library(RMySQL)
         dbDB <- dbConnect(
             drv = RMySQL::MySQL(),
@@ -1843,10 +1783,9 @@ uploadDbTableInfile <- function(
 
 
         DBI::dbDisconnect(dbDB)
-        if (resOut){
+        if (resOut) {
             return(res)
         }
-
     }
 
     ###########################################################################
@@ -1868,13 +1807,13 @@ uploadDbTableInfile <- function(
         host = host,
         dbname = prim.data.db,
         query = query1,
-        #existingAccessFileName = existingAccessFileName
+        # existingAccessFileName = existingAccessFileName
         resOut = FALSE
     )
 
 
     query2 <- paste0(
-        #query,
+        # query,
         "CREATE TABLE IF NOT EXISTS ",
         dbTableName,
         " (gene VARCHAR(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci, cellID VARCHAR(100) CHARACTER SET latin1 COLLATE latin1_swedish_ci, lg10Expr DECIMAL(6,3) NULL DEFAULT NULL, row_names INT(10) NOT NULL AUTO_INCREMENT,PRIMARY KEY (row_names)); "
@@ -1886,7 +1825,7 @@ uploadDbTableInfile <- function(
         host = host,
         dbname = prim.data.db,
         query = query2,
-        #existingAccessFileName = existingAccessFileName
+        # existingAccessFileName = existingAccessFileName
         resOut = FALSE
     )
 
@@ -1894,7 +1833,7 @@ uploadDbTableInfile <- function(
 
     ## infile upload
     query3 <- paste0(
-        #query,
+        # query,
         "LOAD DATA LOCAL INFILE '",
         tempFileName,
         "' INTO TABLE ",
@@ -1910,13 +1849,13 @@ uploadDbTableInfile <- function(
         port = port,
         dbname = prim.data.db,
         query = query3,
-        #existingAccessFileName = existingAccessFileName
+        # existingAccessFileName = existingAccessFileName
         resOut = FALSE
     )
 
     ## alter and index
     query4 <- paste0(
-        #query,
+        # query,
         "ALTER TABLE ", dbTableName, " ADD UNIQUE(row_names);"
     )
 
@@ -1927,13 +1866,13 @@ uploadDbTableInfile <- function(
         port = port,
         dbname = prim.data.db,
         query = query4,
-        #existingAccessFileName = existingAccessFileName
+        # existingAccessFileName = existingAccessFileName
         resOut = FALSE
     )
 
 
     query5 <- paste0(
-        #query,
+        # query,
         "CREATE INDEX idx_gene ON ", dbTableName, " (gene);"
     )
 
@@ -1944,7 +1883,7 @@ uploadDbTableInfile <- function(
         port = port,
         dbname = prim.data.db,
         query = query5,
-        #existingAccessFileName = existingAccessFileName
+        # existingAccessFileName = existingAccessFileName
         resOut = FALSE
     )
     unlink(tempFileName)
@@ -1973,27 +1912,24 @@ uploadDbTableInfile <- function(
 #' @return Res
 #' @export
 doQuery <- function(
-    user = "db.user",
-    password = "db.upload.pwd",
-    host = "host",
-    port = 6008,
-    dbname = "primDataDB",
-    query = "mysql db query",
-    #existingAccessFileName = existingAccessFileName
-    resOut = FALSE,
-    geneDefault = NULL,
-    mode = "MySQL"
-){
-    #library(RMySQL)
-    if (mode == "SQLite"){
-
+  user = "db.user",
+  password = "db.upload.pwd",
+  host = "host",
+  port = 6008,
+  dbname = "primDataDB",
+  query = "mysql db query",
+  # existingAccessFileName = existingAccessFileName
+  resOut = FALSE,
+  geneDefault = NULL,
+  mode = "MySQL"
+) {
+    # library(RMySQL)
+    if (mode == "SQLite") {
         dbDB <- DBI::dbConnect(
             drv = RSQLite::SQLite(),
             dbname = dbname
         )
-
     } else {
-
         dbDB <- DBI::dbConnect(
             drv = RMySQL::MySQL(),
             user = user,
@@ -2002,7 +1938,6 @@ doQuery <- function(
             port = port,
             dbname = dbname
         )
-
     }
 
     tryCatch(res <- DBI::dbGetQuery(dbDB, query), error = function(c) {
@@ -2011,8 +1946,7 @@ doQuery <- function(
 
 
     DBI::dbDisconnect(dbDB)
-    if (resOut){
+    if (resOut) {
         return(res)
     }
-
 }
