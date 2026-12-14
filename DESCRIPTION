@@ -1,28 +1,53 @@
 Package: biologicSeqTools2
-Title: Seq Analysis Helper Functions
-Version: 0.0.0.9000
+Title: Helper Functions for Bulk and Single-Cell RNA-Seq Analysis and bioLOGIC Upload
+Version: 0.1.0
 Authors@R: 
     person(given = "Stefan",
            family = "Boeing",
            role = c("aut", "cre"),
            email = "stefan.boeing@yahoo.com",
            comment = c(ORCID = "0000-0003-0495-5659"))
-Description: Contains analysis functions for sequencing data.
-biocViews:
+Description: Functions behind the Crick BABS bulk RNA-seq workflow and its
+    single-cell companions: a 'bioLOGIC' S4 object that collects design, counts and
+    results; DESeq2 based PCA, Wald and likelihood-ratio tests; heatmap ordering
+    and gene-category tables; generators for alignment, QC and download shell
+    scripts; Excel result tables; and helpers that upload result tables, gene
+    categories and viewer settings to the 'bioLOGIC' MySQL database and website.
+URL: https://github.com/decusInLabore/biologicSeqTools2
+BugReports: https://github.com/decusInLabore/biologicSeqTools2/issues
 Imports:
     DESeq2,
     methods,
     openxlsx,
-    DBI, 
-    RMySQL, 
+    DBI,
+    RMySQL,
     RSQLite,
     Seurat,
     dplyr,
     biomaRt,
-    jsonlite
-License: `use_mit_license()`, `use_gpl3_license()` or friends to pick a
-    license
+    jsonlite,
+    parallel
+Suggests:
+    clusterProfiler,
+    genefilter,
+    ggdendro,
+    ggplot2,
+    ggpubr,
+    gplots,
+    knitr,
+    lattice,
+    limma,
+    RColorBrewer,
+    rmarkdown,
+    scales,
+    SummarizedExperiment,
+    testthat (>= 3.0.0),
+    tidyr,
+    tidyverse
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
+RoxygenNote: 7.3.3

@@ -1,0 +1,54 @@
+# old2 vs new3
+calls: 114 vs 114
+call status: error-differs=1, identical=113
+  92	assignDbUsersAndPrivileges	error-differs	0.012	0.044	unused argument (post = port)	NA
+files: 137 vs 138; differ=47 only_old2=0 only_new3=1
+  differ: fix/bst.result.table.xlsx
+  differ: knit_fig/PartB_Analysis-Neuron_AhrAgo_vs_Neuron_Ctrl-1.png
+  differ: knit_fig/PartB_Analysis-V_GSEA_logFC_Neuron_AhrAgo_vs_Neuron_Ctrl-1.png
+  differ: knit_fig/PartB_Analysis-V_GSEA_logFC_Neuron_AhrAgo_vs_nonNeuron_AhrAgo-1.png
+  differ: knit_fig/PartB_Analysis-V_GSEA_logFC_nonNeuron_AhrAgo_vs_nonNeuron_Ctrl-1.png
+  differ: knit_fig/PartB_Analysis-unnamed-chunk-191-1.png
+  differ: knit_md/PartA_Automatic_Setup.md
+  differ: knit_md/PartB_Analysis.md
+  differ: outputs/bstopt19010.metacore.input.file.xlsx
+  differ: outputs/bstopt19010.result.table.xlsx
+  differ: web/Obio_after_partC.Robj
+  differ: workdir/bstopt19010.bioLOGIC.Robj
+  differ: workdir/html_local/report_figures/Clusterdendrogram.B8.V20261214.pdf
+  differ: workdir/html_local/report_figures/CoVar.B8.V20261214.pdf
+  differ: workdir/html_local/report_figures/DGE_comparison_Neuron_AhrAgo_vs_Neuron_Ctrl.enriched.genes.C10.catEnrHG.V20261214.pdf
+  differ: workdir/html_local/report_figures/DGE_comparison_Neuron_AhrAgo_vs_nonNeuron_AhrAgo.enriched.genes.C10.catEnrHG.V20261214.pdf
+  differ: workdir/html_local/report_figures/DGE_comparison_Neuron_Ctrl_vs_nonNeuron_Ctrl.enriched.genes.C10.catEnrHG.V20261214.pdf
+  differ: workdir/html_local/report_figures/DGE_comparison_nonNeuron_AhrAgo_vs_nonNeuron_Ctrl.enriched.genes.C10.catEnrHG.V20261214.pdf
+  differ: workdir/html_local/report_figures/Dependent.permissive.variation.per.pca.dimension.B.9.pca.V20261214.pdf
+  differ: workdir/html_local/report_figures/GSEAsummary.GSEA_logFC_Neuron_AhrAgo_vs_Neuron_Ctrl.C11.GSE.V20261214.pdf
+  differ: workdir/html_local/report_figures/GSEAsummary.GSEA_logFC_Neuron_AhrAgo_vs_nonNeuron_AhrAgo.C11.GSE.V20261214.pdf
+  differ: workdir/html_local/report_figures/GSEAsummary.GSEA_logFC_Neuron_Ctrl_vs_nonNeuron_Ctrl.C11.GSE.V20261214.pdf
+  differ: workdir/html_local/report_figures/GSEAsummary.GSEA_logFC_nonNeuron_AhrAgo_vs_nonNeuron_Ctrl.C11.GSE.V20261214.pdf
+  differ: workdir/html_local/report_figures/Heatmap.Experiment_bstopt19010_500_most_variable_genes.B10.Heatmap.V20261214.pdf
+  differ: workdir/html_local/report_figures/Heatmap.Experiment_bstopt19010_contrast_1_padj_Neuron_AhrAgo_vs_Neuron_Ctrl_smaller_than_0_05.B10.Heatmap.V20261214.pdf
+  differ: workdir/html_local/report_figures/Heatmap.Experiment_bstopt19010_contrast_2_padj_nonNeuron_AhrAgo_vs_nonNeuron_Ctrl_smaller_than_0_05.B10.Heatmap.V20261214.pdf
+  differ: workdir/html_local/report_figures/Heatmap.Experiment_bstopt19010_contrast_3_padj_Neuron_Ctrl_vs_nonNeuron_Ctrl_smaller_than_0_01.B10.Heatmap.V20261214.pdf
+  differ: workdir/html_local/report_figures/Heatmap.Experiment_bstopt19010_contrast_4_padj_Neuron_AhrAgo_vs_nonNeuron_AhrAgo_smaller_than_0_01.B10.Heatmap.V20261214.pdf
+  differ: workdir/html_local/report_figures/Independent.variation.per.pca.dimension.B.9.pca.V20261214.pdf
+  differ: workdir/html_local/report_figures/Neuron_AhrAgo_vs_Neuron_Ctrl.MA.plot.B11.DGE.V20261214.pdf
+  differ: workdir/html_local/report_figures/Neuron_AhrAgo_vs_Neuron_Ctrl.Volcano.plot.B11.DGE.V20261214.pdf
+  differ: workdir/html_local/report_figures/Neuron_AhrAgo_vs_nonNeuron_AhrAgo.MA.plot.B11.DGE.V20261214.pdf
+  differ: workdir/html_local/report_figures/Neuron_AhrAgo_vs_nonNeuron_AhrAgo.Volcano.plot.B11.DGE.V20261214.pdf
+  differ: workdir/html_local/report_figures/Neuron_Ctrl_vs_nonNeuron_Ctrl.MA.plot.B11.DGE.V20261214.pdf
+  differ: workdir/html_local/report_figures/Neuron_Ctrl_vs_nonNeuron_Ctrl.Volcano.plot.B11.DGE.V20261214.pdf
+  differ: workdir/html_local/report_figures/PCA12.B.9.pca.V20261214.pdf
+  differ: workdir/html_local/report_figures/PCA_Loadings.contrast_P_PCA_estimatePCA1.contrast_P_PCA_estimatePCA2.B.9.pca.V20261214.pdf
+  differ: workdir/html_local/report_figures/V_GSEA_logFC_Neuron_AhrAgo_vs_Neuron_Ctrl.volcano.plot.C11.GSE.V20261214.pdf
+  differ: workdir/html_local/report_figures/V_GSEA_logFC_Neuron_AhrAgo_vs_nonNeuron_AhrAgo.volcano.plot.C11.GSE.V20261214.pdf
+  differ: workdir/html_local/report_figures/V_GSEA_logFC_Neuron_Ctrl_vs_nonNeuron_Ctrl.volcano.plot.C11.GSE.V20261214.pdf
+  differ: workdir/html_local/report_figures/V_GSEA_logFC_nonNeuron_AhrAgo_vs_nonNeuron_Ctrl.volcano.plot.C11.GSE.V20261214.pdf
+  differ: workdir/html_local/report_figures/Variation_Per_PCA_Dimension.B.9.pca.V20261214.pdf
+  differ: workdir/html_local/report_figures/_LRT_CellType.LRTplot.C12.LRT.V20261214.pdf
+  differ: workdir/html_local/report_figures/_LRT_Treatment.LRTplot.C12.LRT.V20261214.pdf
+  differ: workdir/html_local/report_figures/nonNeuron_AhrAgo_vs_nonNeuron_Ctrl.MA.plot.B11.DGE.V20261214.pdf
+  differ: workdir/html_local/report_figures/nonNeuron_AhrAgo_vs_nonNeuron_Ctrl.Volcano.plot.B11.DGE.V20261214.pdf
+  differ: workdir/html_local/report_tables/bstopt19010_GSEA.xlsx
+  only new3: fix/db.txtdb.txt
+db: 13 vs 13; differ=0 only_old2=0 only_new3=0

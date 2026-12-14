@@ -1,2 +1,9 @@
 ^renv$
 ^renv\.lock$
+^\.Rprofile$
+^\.Rhistory$
+^.*\.Rproj$
+^\.Rproj\.user$
+^LICENSE\.md$
+^dev$
+^\.github$
