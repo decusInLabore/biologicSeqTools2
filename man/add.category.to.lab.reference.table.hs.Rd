@@ -65,8 +65,11 @@ name is updated. Default \code{"lung_cancer_late_subclonal_driver_genes"}.}
 
 \item{comments_2}{Character, default \code{""}.}
 
-\item{new.lab.category.table}{Logical, default \code{FALSE}. If \code{TRUE}, the target
-table is dropped first and keys/column types are set afterwards.}
+\item{new.lab.category.table}{Logical, default \code{FALSE}. Keep \code{FALSE}: the
+table is created automatically (\verb{CREATE TABLE ... LIKE ag_lab_categories})
+when it does not exist. \code{TRUE} drops the table before the insert, so the
+insert cannot succeed (it was retried forever; since 0.1.0 the function
+stops after 10 attempts).}
 
 \item{cat.description.db}{Character, default \code{"internal_categories"}.}
 

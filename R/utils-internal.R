@@ -27,8 +27,12 @@
 .bstTransform <- function(dds, type = c("rlog", "vst")) {
     type <- match.arg(type)
     key <- paste0("transform_", type)
+    ## The environment of the design formula is ignored in the comparison: a
+    ## blind rlog/VST replaces the design by ~1, so it cannot affect the result,
+    ## but it differs after an object was saved and loaded again.
+    cmp <- .bstDdsKey(dds)
     hit <- .bstCache[[key]]
-    if (!is.null(hit) && identical(hit$dds, dds)) {
+    if (!is.null(hit) && identical(hit$cmp, cmp)) {
         return(hit$value)
     }
     value <- if (type == "rlog") {
@@ -36,8 +40,26 @@
     } else {
         DESeq2::varianceStabilizingTransformation(dds)
     }
-    assign(key, list(dds = dds, value = value), envir = .bstCache)
+    assign(key, list(cmp = cmp, value = value), envir = .bstCache)
     value
+}
+
+#' Comparison key of a DESeqDataSet for .bstTransform (internal)
+#'
+#' The object itself with the environment of its design formula set to the
+#' empty environment (shallow copy; the count matrix is not duplicated).
+#'
+#' @param dds A `DESeqDataSet`.
+#' @return A `DESeqDataSet`.
+#' @keywords internal
+#' @noRd
+.bstDdsKey <- function(dds) {
+    d <- tryCatch(dds@design, error = function(e) NULL)
+    if (inherits(d, "formula")) {
+        environment(d) <- emptyenv()
+        dds@design <- d
+    }
+    dds
 }
 
 #' Number of worker processes for independent model fits (internal)

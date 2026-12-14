@@ -986,21 +986,49 @@ add2labCatSelectionDBtable <- function(
     df.ref[["cat_weight"]] <- 0
     df.ref[["cat_views"]] <- 0
 
-    for (i in 1:nrow(df.ref)) {
-        gene.vector <- df.ref[i, ref.gene.vec.id]
-        gene.vector <- unlist(strsplit(gene.vector, ";"))
+    if (nrow(df.ref) > 0) {
+        ## Overlap counts per category. sum(relevant.genes %in% g) equals the sum,
+        ## over the unique genes u of a category, of how often u occurs in
+        ## relevant.genes; those occurrence counts are looked up in a table built
+        ## once, instead of matching all relevant genes against every category.
+        relTab <- table(as.character(relevant.genes))
+        relTabUp <- table(as.character(toupper(relevant.genes)))
+        countIn <- function(tab, g) {
+            hits <- tab[intersect(unique(g), names(tab))]
+            sum(as.integer(hits))
+        }
+        geneStrings <- df.ref[, ref.gene.vec.id]
+        catCounts <- vapply(seq_len(nrow(df.ref)), function(i) {
+            gene.vector <- geneStrings[i]
+            gene.vector <- unlist(strsplit(gene.vector, ";"))
+            ## Remove numeric values if present e.g. gene_name(1.0)
+            gene.vector <- sapply(gene.vector, function(x) unlist(strsplit(x, "\\("))[1])
+            gene.vector <- as.vector(na.omit(gene.vector))
+            gene.vector <- gene.vector[gene.vector != ""]
+            a <- countIn(relTab, gene.vector)
+            b <- countIn(relTabUp, gene.vector)
+            if (a >= b) a else b
+        }, integer(1))
+        df.ref[, "cat_count"] <- as.numeric(catCounts)  # the column was numeric (double) before
+        i <- nrow(df.ref)
+    } else {
+        ## Original row loop, kept for a table without rows (1:0 iterates over 1 and 0)
+        for (i in 1:nrow(df.ref)) {
+            gene.vector <- df.ref[i, ref.gene.vec.id]
+            gene.vector <- unlist(strsplit(gene.vector, ";"))
 
-        ## Remove numeric values if present e.g. gene_name(1.0)
-        gene.vector <- sapply(gene.vector, function(x) unlist(strsplit(x, "\\("))[1])
-        gene.vector <- as.vector(na.omit(gene.vector))
-        gene.vector <- gene.vector[gene.vector != ""]
-        ## relevant.genes: the template variable if it exists, otherwise reference.gene.vector (see top)
-        a <- sum(relevant.genes %in% gene.vector)
-        b <- sum(toupper(relevant.genes) %in% gene.vector)
-        if (a >= b) {
-            df.ref[i, "cat_count"] <- a
-        } else {
-            df.ref[i, "cat_count"] <- b
+            ## Remove numeric values if present e.g. gene_name(1.0)
+            gene.vector <- sapply(gene.vector, function(x) unlist(strsplit(x, "\\("))[1])
+            gene.vector <- as.vector(na.omit(gene.vector))
+            gene.vector <- gene.vector[gene.vector != ""]
+            ## relevant.genes: the template variable if it exists, otherwise reference.gene.vector (see top)
+            a <- sum(relevant.genes %in% gene.vector)
+            b <- sum(toupper(relevant.genes) %in% gene.vector)
+            if (a >= b) {
+                df.ref[i, "cat_count"] <- a
+            } else {
+                df.ref[i, "cat_count"] <- b
+            }
         }
     }
     ## Outside the loop: runs once with the last i.
