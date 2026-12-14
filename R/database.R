@@ -1049,7 +1049,7 @@ import.db.table.from.db <- function(dbtable = "interpro_categori",
     dbDisconnect(dbDB)
     download <- TRUE
     i <- 1
-    ## Re-download until the DISTINCT row count equals COUNT(*); loops forever if it never does
+    ## Re-download until the DISTINCT row count equals COUNT(*); stops after 10 attempts (see below)
     while (download) {
         dbDB <- dbConnect(MySQL(), user = user, password = password, host = host, port = port, dbname = dbname)
         out <- tryCatch(
