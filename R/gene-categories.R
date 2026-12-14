@@ -994,7 +994,7 @@ add2labCatSelectionDBtable <- function(
         gene.vector <- sapply(gene.vector, function(x) unlist(strsplit(x, "\\("))[1])
         gene.vector <- as.vector(na.omit(gene.vector))
         gene.vector <- gene.vector[gene.vector != ""]
-        ## NOTE: relevant.genes is a global variable; reference.gene.vector is not used.
+        ## relevant.genes: the template variable if it exists, otherwise reference.gene.vector (see top)
         a <- sum(relevant.genes %in% gene.vector)
         b <- sum(toupper(relevant.genes) %in% gene.vector)
         if (a >= b) {

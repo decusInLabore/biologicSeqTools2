@@ -1,0 +1,294 @@
+---
+title: "biologicSeqTools2: bulk RNA-seq analysis with the bioLOGIC object"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{biologicSeqTools2: bulk RNA-seq analysis with the bioLOGIC object}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE, warning = FALSE)
+```
+
+# 1 Overview
+
+`biologicSeqTools2` holds the functions behind the Crick BABS bulk RNA-seq
+workflow and the upload of results to the **bioLOGIC** database and website.
+A project is held in one S4 object of class `bioLOGIC` (by convention called
+`Obio`). The house workflow runs in three R Markdown documents:
+
+| Part | Template | What happens |
+|---|---|---|
+| A | `PartA_Automatic_Setup.Rmd` | settings file, `bioLOGIC` object, paths, gene annotation |
+| B | `PartB_Analysis.Rmd` | DESeq2 object, PCA, LRT and Wald tests, heatmap table, Excel and GSEA files |
+| C | `PartC_Database_Upload.Rmd` | upload of tables, gene categories and viewer settings to bioLOGIC |
+
+The package also contains generators for shell scripts (alignment, trimming,
+QC, SRA download, nf-core) and helpers used by the single-cell viewer scripts.
+
+# 2 Installation
+
+```{r install, eval = FALSE}
+install.packages("remotes")
+remotes::install_github("decusInLabore/biologicSeqTools2", build_vignettes = TRUE)
+## a development branch:
+## remotes::install_github("decusInLabore/biologicSeqTools2", ref = "optim_2026_12", build_vignettes = TRUE)
+```
+
+Bioconductor dependencies (DESeq2, biomaRt) are installed by `remotes` if
+`BiocManager` repositories are set (`options(repos = BiocManager::repositories())`).
+Some functions attach further packages with `library()` (for example ggplot2,
+gplots, limma, clusterProfiler); these are listed under *Suggests*.
+
+# 3 The bioLOGIC object
+
+The most important slots:
+
+| Slot | Content |
+|---|---|
+| `parameterList` | project settings and paths (`project_id`, `species`, `localWorkDir`, ...) |
+| `dbDetailList` | database settings (`host`, `primDataDB`, `db.user`, `ref.cat.db`) |
+| `dfDesign`, `dfModel` | design table (one row per sample) and model table (one row per test) |
+| `RSEMcountMatrix` | integer count matrix (genes x samples) |
+| `ObjDds` | `DESeqDataSet` of all samples |
+| `DESeqNormReadCountsTable` | normalised counts |
+| `dfPCA`, `dfPCAgenes`, `PCApercentVar` | PCA coordinates, loading regressions, variance explained |
+| `DEseq2contrastTable`, `DEseq2LRTtable` | Wald and LRT results, one block of columns per test |
+| `databaseTable` | the main table uploaded to bioLOGIC |
+| `plotCollection`, `dataTableList` | plots and intermediate tables |
+
+See `?"bioLOGIC-class"` for all slots.
+
+# 4 Input files
+
+**Design table** (`design.table.txt`, tab-separated, one row per sample):
+
+| column | meaning |
+|---|---|
+| `sample.id` | sample name; must match the count-table column names |
+| `sample.group` | group label |
+| `dataseries` | series label |
+| `comp_<n>` | Wald comparison *n*: `1_<group>` (numerator), `2_<group>` (reference), empty (not used) |
+| `LRT_<name>` | factor tested by the likelihood-ratio test `<name>` |
+| `f_<name>` | further factors (e.g. batch) |
+| `sample.group_color`, `dataseries_color` | colours (optional) |
+
+**Model table** (`model.table.txt`, one row per test):
+
+| comparison | comparisonID | test | type | model | reducedModel | normalizeAllSamplesTogether | betaPrior |
+|---|---|---|---|---|---|---|---|
+| `KO_vs_WT` | `comp_1` | `Wald` | `DGE` | `~ condition` | | `FALSE` | `TRUE` |
+| `LRT_genotype` | `LRT_genotype` | `LRT` | `LRT` | `~ condition` | `~1` | `FALSE` | |
+
+**Counts** (`rsem.count.txt`) and **TPM** (`dfTPM.txt`): tab-separated,
+first column `gene_id` (Ensembl ID), then one column per `sample.id`.
+
+# 5 Part A: project set-up
+
+```{r partA, eval = FALSE}
+library(biologicSeqTools2)
+projectDir <- "/path/to/project/"
+
+pipelineList <- assembleBiologicProject(
+    designFN = paste0(projectDir, "scripts/bulkRNAseq_workflow/design/design.table.txt"),
+    modelFN = paste0(projectDir, "scripts/bulkRNAseq_workflow/design/model.table.txt"),
+    countTableFN = paste0(projectDir, "data/rsem.count.txt"),
+    TpmTableFN = paste0(projectDir, "data/dfTPM.txt"),
+    biologicSettingsFN = paste0(projectDir, "scripts/bulkRNAseq_workflow/design/biologic.settings.file.csv"),
+    projectFolder = projectDir,
+    experiment_id = "RN00000", lims.id = "RN00000", labname = "Example",
+    species = "mus_musculus", release = "release-89",
+    primDataDB = "lab_data", db.user = "dbuser", host = "db.server.org",
+    lab.categories.table = "ex_lab_categories",
+    calculate_DGE = TRUE, calculate_LRT = TRUE
+)
+```
+
+`assembleBiologicProject()` writes the settings file. The template module
+`set.parameters.Rmd` reads it, creates `Obio <- new("bioLOGIC", ...)` and calls
+
+```{r partA2, eval = FALSE}
+Obio <- setMountingPoint(Obio)
+Obio <- setAnalysisPaths(Obio)
+Obio <- setCrickGenomeAndGeneNameTable(Obio)   # species/release -> annotation file and genome paths
+Obio <- createAnalysisFolders(Obio)            # basedata/, workdir/, FASTQ_files/ below 'folder'
+Obio <- setDataBaseParameters(Obio)            # database table names
+Obio <- addGeneAnnotation(Obio)
+```
+
+For mouse, `setCrickGenomeAndGeneNameTable()` currently supports Ensembl
+`release-89` only.
+
+# 6 Part B: analysis
+
+The example below runs the Part B methods on a small simulated data set.
+
+```{r partB}
+library(biologicSeqTools2)
+set.seed(42)
+dds0 <- DESeq2::makeExampleDESeqDataSet(n = 300, m = 8, betaSD = 1.5)
+cnt <- DESeq2::counts(dds0)
+ids <- c(paste0("WT_", 1:4), paste0("KO_", 1:4))
+rownames(cnt) <- sprintf("ENSMUSG%011d", seq_len(nrow(cnt)))
+colnames(cnt) <- ids
+
+Obio <- new("bioLOGIC",
+    dfDesign = data.frame(
+        sample.id = ids, sample.group = rep(c("WT", "KO"), each = 4),
+        comp_1 = rep(c("2_WT", "1_KO"), each = 4),
+        LRT_genotype = rep(c("WT", "KO"), each = 4)
+    ),
+    dfModel = data.frame(
+        comparison = c("KO_vs_WT", "LRT_genotype"), comparisonID = c("comp_1", "LRT_genotype"),
+        test = c("Wald", "LRT"), type = c("DGE", "LRT"), model = "~ condition",
+        reducedModel = c("", "~1"), normalizeAllSamplesTogether = FALSE, betaPrior = c("TRUE", "")
+    ),
+    RSEMcountMatrix = cnt,
+    dfGeneAnnotation = data.frame(ENSMUSG = rownames(cnt), mgi_symbol = paste0("Gene", seq_len(nrow(cnt)))),
+    parameterList = list(batchMode = FALSE, parallelProcessing = FALSE, geneIDcolumn = "mgi_symbol",
+                         primaryAlignmentGeneID = "ENSMUSG", NtopGenes = 100, project_id = "example")
+)
+
+Obio <- createDdsObject(Obio)
+Obio <- addCoVar(Obio, avgCountCutOffperSample = 1, selectionColName = "aboveCutOff",
+                 dfBaseData = Obio@DESeqNormReadCountsTable, rowNameID = "ENSMUSG")
+Obio <- doPCA(Obio, pcaDimensionsToInvestigate = 1:3, Ntop4pca = 100,
+              avgCountCutOffperSample = 0, pcaSelectionVec = NULL)
+Obio <- LRTanalysis(Obio, createNewResultTable = TRUE)
+Obio <- DGEanalysis(Obio, createNewResultTable = TRUE)
+
+head(Obio@dfPCA[, 1:5])
+head(Obio@DEseq2contrastTable[, 1:5])
+```
+
+In the house template Part B continues with
+
+```{r partB2, eval = FALSE}
+Obio@databaseTable <- datatable.to.website.ptm(
+    df.data = df.summary, gene.id.column = Obio@parameterList$primaryAlignmentGeneID,
+    heatmap.genes = "", n.cluster.genes = 2000, count.data = TRUE, logFC.cut.off = 1,
+    selector4heatmap.cols = "norm_counts", heatmap.preprocessing = "lg2.row.avg",
+    hm.cut.off = 4, n.hm.cluster = 10
+)
+createAndFormatExcelOutputFiles(obj = Obio, metaCoreCountFilter = 1, customOutputCols = NULL)
+create.gsea.rnk.files(workdir, df.dataTable = dfGSEAdata, GSEA.colum.type = "logFC",
+                      gene.symbol.column.name = "hgnc_symbol", GSEADir = localGmtDir)
+```
+
+**Column naming.** For Wald test *i* the result columns are
+`contrast_<i>_logFC_<A>_vs_<B>`, `contrast_<i>_padj_<A>_vs_<B>`,
+`contrast_<i>_lg10p_<A>_vs_<B>`, `contrast_<i>_stat_...` and
+`contrast_<i>_lg2BaseMean_...`; LRT columns are `contrast_L_..._LRT_<name>`.
+
+# 7 Part C: database upload and website
+
+Keep database passwords out of scripts: read them from a file that only you
+can read, or from an environment variable.
+
+```{r partC, eval = FALSE}
+db.pwd <- readLines("~/secure/db_password.txt", n = 1)
+
+## PCA coordinates and design table
+upload.pca.table.to.db(df.pca = dfPCA, host = Obio@dbDetailList$host,
+    prim.data.db = Obio@dbDetailList$primDataDB, password = db.pwd,
+    db.user = Obio@dbDetailList$db.user, PCAdbTableName = Obio@parameterList$PCAdbTableName)
+
+## Main table; column types are inferred from the column names
+upload.datatable.to.database(host = Obio@dbDetailList$host, user = Obio@dbDetailList$db.user,
+    password = db.pwd, prim.data.db = Obio@dbDetailList$primDataDB,
+    dbTableName = Obio@parameterList$rnaseqdbTableName, df.data = Obio@databaseTable,
+    db.col.parameter.list = inferDBcategories(Obio@databaseTable), new.table = TRUE)
+
+## Viewer settings
+projectJSON <- createSettingsJSON(obj = Obio, df.data = Obio@databaseTable, ...)
+
+## Project gene categories and the CategoryView table
+catID <- add.category.to.lab.reference.table.hs(host = Obio@dbDetailList$host, pwd = db.pwd,
+    user = Obio@dbDetailList$db.user, cat.ref.db = "reference_categories_db_new",
+    cat.ref.db.table = Obio@parameterList$lab.categories.table, gene.vector = genes,
+    gene.id = "hgnc_symbol", cat_name = "My gene set", cat_type = paste0("temp_", Obio@parameterList$project_id), ...)
+df.ref <- import.db.table.from.db(host = Obio@dbDetailList$host, dbname = Obio@dbDetailList$ref.cat.db,
+    dbtable = "mysigdb_h_hallmarks", user = Obio@dbDetailList$db.user, password = db.pwd)
+relevant.genes <- unique(Obio@databaseTable$hgnc_symbol)
+df.temp <- add2labCatSelectionDBtable(df.ref = df.ref, cat_group_name = "Hallmark Signatures",
+    reference.gene.vector = relevant.genes, ref.gene.vec.id = "hgnc_symbol")
+```
+
+`upload.datatable.to.database()` uploads in chunks of `increment` rows (5000
+by default). A failing chunk is retried up to 10 times with a growing pause.
+`mode = "SQLite"` writes to a local SQLite file instead of MySQL.
+
+# 8 Single-cell helpers
+
+The single-cell viewer scripts use the same upload and settings functions
+(`upload.datatable.to.database()` with `cols2Index = "gene"` for long expression
+tables, `createSettingsFile()`, `createSettingsJSON()`) and `DotPlotSB()`, a
+dot plot for Seurat objects:
+
+```{r sc, eval = FALSE}
+p <- DotPlotSB(object = OsC, features = c("SFTPC", "AGER", "COL1A1"), group.by = NULL,
+               split.by = NULL, dot.scale = 4, col.min = 0, col.max = 5, assay = "RNA")
+```
+
+# 9 Script generators
+
+`createbulkRNASeqAnalysisNFcoreScript()`, `createAlignmentShellScript()`,
+`createTrimGaloreShellScript()`, `createRNAseqQCscript()`,
+`createSRAdownloadScript()`, `createSRRdownloadScript()`,
+`createConcatenateFASTQfilesShellScript()` and `hpcClusterSubmisison()` write
+shell scripts or return command strings. Module names and reference paths in
+these generators are those of the Crick HPC; check them before use.
+
+# 10 Performance
+
+* The rlog / variance-stabilising transformation of `Obio@ObjDds` is computed
+  once and reused by `addCoVar()`, `doPCA()`, `doLinearFittings()` and
+  `createSampleDendrogram()`.
+* The DESeq2 fits of `DGEanalysis()` and `LRTanalysis()` (one per comparison)
+  run in parallel when more than one core is available:
+  `options(biologicSeqTools2.cores = 4)`, or automatically inside a Slurm job
+  (`SLURM_CPUS_PER_TASK`). Results are identical to the serial run.
+* `datatable.to.website.ptm()` and `upload.datatable.to.database()` no longer
+  copy the whole table row by row or chunk by chunk.
+
+PERFORMANCE_TABLE_PLACEHOLDER
+
+# 11 Variables read from the calling environment
+
+Some functions read variables that the house templates define globally:
+
+| Variable | Read by |
+|---|---|
+| `db.pwd` | `upload.pca.table.to.db()`, `add.category.to.lab.reference.table.hs()`, `create.GSEA.table()`, `msigdb.gmt2refDB()`, `createNewProject()`, `addProject2ProjectTable()` |
+| `host`, `db.user` | `createNewProject()`, `addProject2ProjectTable()` |
+| `sample.colors` | `createSettingsFile()`, `createSettingsJSON()`, `createSeuratSettingsFile()` (fallback: `count.sample.colors`) |
+| `primDataDB` | `createSeuratSettingsFile()` (fallback: `prim.data.db`) |
+| `relevant.genes` | `add2labCatSelectionDBtable()` (fallback: `reference.gene.vector`) |
+| `Obio` | `createRMDscript()` (fallback: `obj`), `profileCluster()` |
+| `project.code` | `createSRAdownloadScript()` |
+
+# 12 Known limitations
+
+The code review (`dev/REVIEW_2026-12.md` in the GitHub repository) lists
+findings that were deliberately **not** changed because a fix would change
+results, for example:
+
+* With `betaPrior = FALSE`, `DGEanalysis()` takes the last model coefficient
+  (`results(dds)`), which follows the alphabetical order of the group names and
+  not the `1_`/`2_` labels; the sign of `logFC` can then be inverted relative
+  to the column label. Use `betaPrior = TRUE` (as the templates do) or check
+  the direction.
+* In merged result tables, genes without a result in one comparison get
+  `padj = 0` for that comparison.
+* In `DGEanalysis()` the `padj` column passes through a character conversion
+  (missing values are set to `""` before `as.numeric()`), which can drop digits
+  beyond about 15 significant figures.
+
+# Session information
+
+```{r session}
+sessionInfo()
+```
