@@ -1318,8 +1318,11 @@ retrieve.gene.category.from.db <- function(
 #' @param comments_1 Character, default `""`. If `""`, set to
 #'   `category.description.php?cat_id=<cat_id>` and a description row is added.
 #' @param comments_2 Character, default `""`.
-#' @param new.lab.category.table Logical, default `FALSE`. If `TRUE`, the target
-#'   table is dropped first and keys/column types are set afterwards.
+#' @param new.lab.category.table Logical, default `FALSE`. Keep `FALSE`: the
+#'   table is created automatically (`CREATE TABLE ... LIKE ag_lab_categories`)
+#'   when it does not exist. `TRUE` drops the table before the insert, so the
+#'   insert cannot succeed (it was retried forever; since 0.1.0 the function
+#'   stops after 10 attempts).
 #' @param cat.description.db Character, default `"internal_categories"`.
 #' @param cat.description.db.table Character, default `"category_description"`.
 #' @param cat.description.text Character. Description inserted into the
