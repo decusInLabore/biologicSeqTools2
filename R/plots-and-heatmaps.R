@@ -554,6 +554,10 @@ make.hm <- function(
 #' Seurat version, features are ordered by Ward clustering of their average
 #' expression and identities are ordered by `object@meta.data$clusterName`.
 #'
+#' **Seurat must be loaded** (`library(Seurat)`, together with ggplot2, tidyr
+#' and magrittr) before calling this function: it uses Seurat functions that
+#' the package does not import.
+#'
 #' @param object A Seurat object; `object@meta.data` must contain a
 #'   `clusterName` column whose values match the identity classes.
 #' @param assay Character or `NULL`. Assay to use; `NULL` (default) uses
@@ -596,18 +600,31 @@ make.hm <- function(
 #'   removed by [stats::na.omit()].
 #' * x labels are rotated by 90 degrees when there are more than 10
 #'   identity-feature pairs.
+#' @section Required packages:
+#'   Attach these packages before calling `DotPlotSB()`:
+#'   ```
+#'   library(Seurat)    # DefaultAssay(), DefaultAssay<-, FetchData(), Idents(), MinMax()
+#'   library(ggplot2)   # ggplot(), geom_point(), scales, themes
+#'   library(tidyr)     # pivot_wider()
+#'   library(magrittr)  # %>%
+#'   ```
+#'   They are not imported by biologicSeqTools2. Without Seurat attached the
+#'   function stops at its first step with
+#'   `could not find function "DefaultAssay<-"`.
 #' @section Side effects:
 #'   Temporarily sets the global ggplot theme to `theme_bw()` and restores the
-#'   previous theme before returning. Requires Seurat (`DefaultAssay`,
-#'   `FetchData`, `Idents`, `MinMax`), ggplot2, tidyr (`pivot_wider`) and
-#'   magrittr to be attached; they are not imported by the package.
-#' @note Feature names are made syntactic by [data.frame()] before
+#'   previous theme before returning.
+#' @note Requires Seurat to be loaded (see Required packages). Feature names are made syntactic by [data.frame()] before
 #'   clustering (e.g. `HLA-DRA` -> `HLA.DRA`); such features do not match the
 #'   clustered order and are dropped from the plot. With `split.by` the
 #'   identities `<id>_<split>` do not match `clusterName` and all rows are
 #'   dropped.
 #' @examples
 #' \dontrun{
+#' library(Seurat)
+#' library(ggplot2)
+#' library(tidyr)
+#' library(magrittr)
 #' p <- DotPlotSB(
 #'     object = OsC,
 #'     features = c("Cd3e", "Cd19", "Lyz2"),

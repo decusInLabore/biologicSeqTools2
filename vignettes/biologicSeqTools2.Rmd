@@ -226,9 +226,14 @@ by default). A failing chunk is retried up to 10 times with a growing pause.
 The single-cell viewer scripts use the same upload and settings functions
 (`upload.datatable.to.database()` with `cols2Index = "gene"` for long expression
 tables, `createSettingsFile()`, `createSettingsJSON()`) and `DotPlotSB()`, a
-dot plot for Seurat objects:
+dot plot for Seurat objects. **Load Seurat (and ggplot2, tidyr, magrittr) first**:
+`DotPlotSB()` uses Seurat functions that the package does not import.
 
 ```{r sc, eval = FALSE}
+library(Seurat)
+library(ggplot2)
+library(tidyr)
+library(magrittr)
 p <- DotPlotSB(object = OsC, features = c("SFTPC", "AGER", "COL1A1"), group.by = NULL,
                split.by = NULL, dot.scale = 4, col.min = 0, col.max = 5, assay = "RNA")
 ```

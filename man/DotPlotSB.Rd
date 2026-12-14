@@ -74,6 +74,10 @@ class, computes the mean expression (\code{mean(expm1(x))}) and the fraction of
 cells with expression > 0 of each feature and draws a dot plot. Unlike the
 Seurat version, features are ordered by Ward clustering of their average
 expression and identities are ordered by \code{object@meta.data$clusterName}.
+
+\strong{Seurat must be loaded} (\code{library(Seurat)}, together with ggplot2, tidyr
+and magrittr) before calling this function: it uses Seurat functions that
+the package does not import.
 }
 \details{
 \itemize{
@@ -89,22 +93,39 @@ identity-feature pairs.
 }
 }
 \note{
-Feature names are made syntactic by \code{\link[=data.frame]{data.frame()}} before
+Requires Seurat to be loaded (see Required packages). Feature names are made syntactic by \code{\link[=data.frame]{data.frame()}} before
 clustering (e.g. \code{HLA-DRA} -> \code{HLA.DRA}); such features do not match the
 clustered order and are dropped from the plot. With \code{split.by} the
 identities \verb{<id>_<split>} do not match \code{clusterName} and all rows are
 dropped.
 }
+\section{Required packages}{
+
+Attach these packages before calling \code{DotPlotSB()}:
+
+\if{html}{\out{<div class="sourceCode">}}\preformatted{library(Seurat)    # DefaultAssay(), DefaultAssay<-, FetchData(), Idents(), MinMax()
+library(ggplot2)   # ggplot(), geom_point(), scales, themes
+library(tidyr)     # pivot_wider()
+library(magrittr)  # \%>\%
+}\if{html}{\out{</div>}}
+
+They are not imported by biologicSeqTools2. Without Seurat attached the
+function stops at its first step with
+\verb{could not find function "DefaultAssay<-"}.
+}
+
 \section{Side effects}{
 
 Temporarily sets the global ggplot theme to \code{theme_bw()} and restores the
-previous theme before returning. Requires Seurat (\code{DefaultAssay},
-\code{FetchData}, \code{Idents}, \code{MinMax}), ggplot2, tidyr (\code{pivot_wider}) and
-magrittr to be attached; they are not imported by the package.
+previous theme before returning.
 }
 
 \examples{
 \dontrun{
+library(Seurat)
+library(ggplot2)
+library(tidyr)
+library(magrittr)
 p <- DotPlotSB(
     object = OsC,
     features = c("Cd3e", "Cd19", "Lyz2"),
