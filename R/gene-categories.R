@@ -243,8 +243,8 @@ dbcat2gmt <- function(
 #' @param dbname Character, default `"reference_categories_db_new"`. Database.
 #' @param dataTable Character vector, default `"st_lab_categories"`. Table(s) to
 #'   download; all must have the same columns.
-#' @param pwd Character. MySQL password. The default is a credential hardcoded
-#'   in the package source; always supply your own.
+#' @param pwd Character. MySQL password; required (no default). Until 0.1.0 a
+#'   credential was hardcoded here as the default.
 #' @param user Character, default `"boeings"`. MySQL user.
 #' @param gene.id.column Character, default `"hgnc_symbol"`. Passed to
 #'   [dbcat2gmt()].
@@ -928,9 +928,9 @@ create.GSEA.table <- function(
 #'   Default `"reference table"` is a placeholder.
 #' @param cat_group_name Character, default `"Tybulewicz lab"`. Value for the
 #'   new `cat_group` column.
-#' @param reference.gene.vector Character vector. Intended gene list, but not
-#'   used: the body reads the global variable `relevant.genes` instead.
-#'   Default is a placeholder string.
+#' @param reference.gene.vector Character vector of genes. Used only when no
+#'   variable `relevant.genes` exists: the body reads `relevant.genes` (set by
+#'   the house templates) if it can be found. Default is a placeholder string.
 #' @param ref.gene.vec.id Character, default `"hgnc_symbol"`. Gene column of
 #'   `df.ref` to compare against (`;`-separated, optional `(value)` suffixes).
 #' @param cat_views Not used (the `cat_views` column is always 0). Default `NA`.
@@ -940,10 +940,11 @@ create.GSEA.table <- function(
 #'   `cat_weight` (`round(cat_count / cat_item_size, 2)`, 0 if size is 0) and
 #'   `cat_views` (0).
 #' @section Side effects:
-#'   Reads the global variable `relevant.genes`. May print a counter once after
-#'   the loop.
-#' @note Requires the global variable `relevant.genes`; errors if it does not
-#'   exist.
+#'   Reads the variable `relevant.genes` if it exists (house templates). May
+#'   print a counter once after the loop.
+#' @note If a variable `relevant.genes` exists it is used instead of
+#'   `reference.gene.vector` (behaviour of all earlier versions). Without it the
+#'   function used to fail; it now falls back to `reference.gene.vector`.
 #' @examples
 #' \dontrun{
 #' relevant.genes <- c("Vav1", "Rac2", "Zap70")
@@ -1342,8 +1343,8 @@ retrieve.gene.category.from.db <- function(
 #'     `INSERT` or `UPDATE` one row in `cat.ref.db.table`, `ALTER TABLE`
 #'     (keys/types) and `INSERT` into `cat.description.db.table`.
 #'   * Calls [killDbConnections()], closing all open MySQL connections.
-#'   * The upload is retried in a `while` loop until it succeeds; a persistent
-#'     error loops forever.
+#'   * A failed upload is retried up to 10 times with a growing pause, then the
+#'     function stops (it retried forever before 0.1.0).
 #'   * Reads the global variable `db.pwd` (first connections) and, through the
 #'     defaults, `gene.vec`. Attaches RMySQL; prints a message.
 #' @note Requires the global variable `db.pwd` even when `pwd` is supplied.

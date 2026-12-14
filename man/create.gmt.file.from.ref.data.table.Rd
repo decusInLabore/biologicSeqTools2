@@ -24,8 +24,8 @@ create.gmt.file.from.ref.data.table(
 \item{dataTable}{Character vector, default \code{"st_lab_categories"}. Table(s) to
 download; all must have the same columns.}
 
-\item{pwd}{Character. MySQL password. The default is a credential hardcoded
-in the package source; always supply your own.}
+\item{pwd}{Character. MySQL password; required (no default). Until 0.1.0 a
+credential was hardcoded here as the default.}
 
 \item{user}{Character, default \code{"boeings"}. MySQL user.}
 

@@ -20,9 +20,9 @@ Default \code{"reference table"} is a placeholder.}
 \item{cat_group_name}{Character, default \code{"Tybulewicz lab"}. Value for the
 new \code{cat_group} column.}
 
-\item{reference.gene.vector}{Character vector. Intended gene list, but not
-used: the body reads the global variable \code{relevant.genes} instead.
-Default is a placeholder string.}
+\item{reference.gene.vector}{Character vector of genes. Used only when no
+variable \code{relevant.genes} exists: the body reads \code{relevant.genes} (set by
+the house templates) if it can be found. Default is a placeholder string.}
 
 \item{ref.gene.vec.id}{Character, default \code{"hgnc_symbol"}. Gene column of
 \code{df.ref} to compare against (\verb{;}-separated, optional \code{(value)} suffixes).}
@@ -42,13 +42,14 @@ and computes a weight (count / category size). Part C (database) helper for
 the category-selection views of the website.
 }
 \note{
-Requires the global variable \code{relevant.genes}; errors if it does not
-exist.
+If a variable \code{relevant.genes} exists it is used instead of
+\code{reference.gene.vector} (behaviour of all earlier versions). Without it the
+function used to fail; it now falls back to \code{reference.gene.vector}.
 }
 \section{Side effects}{
 
-Reads the global variable \code{relevant.genes}. May print a counter once after
-the loop.
+Reads the variable \code{relevant.genes} if it exists (house templates). May
+print a counter once after the loop.
 }
 
 \examples{

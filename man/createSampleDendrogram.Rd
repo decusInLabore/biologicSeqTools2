@@ -41,6 +41,8 @@ designs); it returns \code{obj} unchanged.
 }
 \section{Side effects}{
 
+The rlog/VST transformation is computed once per \code{ObjDds} and reused by
+\code{\link[=addCoVar]{addCoVar()}}, \code{\link[=doPCA]{doPCA()}}, \code{\link[=doLinearFittings]{doLinearFittings()}} and \code{\link[=createSampleDendrogram]{createSampleDendrogram()}}.
 Attaches ggdendro with \code{library(ggdendro)}. \code{rowVars()} and \code{assay()} are
 not imported by the package and are looked up on the search path, so a
 package providing them (e.g. SummarizedExperiment and matrixStats or

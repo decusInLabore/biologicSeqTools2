@@ -135,6 +135,8 @@ setGeneric(
 #'   `1 - Pearson correlation` between samples; [stats::hclust()] with
 #'   `method = "ward.D"`.
 #' @section Side effects:
+#'   The rlog/VST transformation is computed once per `ObjDds` and reused by
+#'   [addCoVar()], [doPCA()], [doLinearFittings()] and [createSampleDendrogram()].
 #'   Attaches ggdendro with `library(ggdendro)`. `rowVars()` and `assay()` are
 #'   not imported by the package and are looked up on the search path, so a
 #'   package providing them (e.g. SummarizedExperiment and matrixStats or

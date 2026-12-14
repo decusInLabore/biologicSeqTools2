@@ -53,16 +53,16 @@ submitted with \code{sbatch} (1 core, 1000 MB) and a read-length check.
 }
 }
 \note{
-Requires a global variable \code{project.code}; without it the function
-errors after \code{sink()} has been opened, leaving console output diverted to
-the script file until \code{sink()} is called. The NCBI \code{sra-instant} FTP
+Requires a global variable \code{project.code}. Without it the function
+stops; since 0.1.0 the open \code{sink()} is closed on exit, so console output
+is no longer diverted to the script file. The NCBI \code{sra-instant} FTP
 layout used here may no longer be available.
 }
 \section{Side effects}{
 
 Writes \verb{<sra.id.vector>.sra.download.instructions.sh} to the current
-working directory via \code{sink()} (not protected by \code{on.exit()}). Reads the
-global variable \code{project.code}. Prints two lines with a \verb{tr -d '\\r'} hint.
+working directory via \code{sink()}. Reads the global variable \code{project.code}.
+Prints two lines with a \verb{tr -d '\\r'} hint.
 }
 
 \examples{

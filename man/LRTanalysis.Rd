@@ -45,6 +45,9 @@ variables, so column selection from \code{dfDesign} fails for such models.
 }
 \section{Side effects}{
 
+The per-comparison DESeq2 fits run in parallel forked processes when
+several cores are available (\code{options(biologicSeqTools2.cores)} or a Slurm
+allocation, see \link{biologicSeqTools2-package}); results are identical.
 DESeq2 messages are printed.
 }
 

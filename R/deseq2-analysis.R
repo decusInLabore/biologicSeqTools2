@@ -183,6 +183,8 @@ setGeneric(
 #' * Only genes present in both `dfBaseData` and `ObjDds` are kept (inner
 #'   merges).
 #' @section Side effects:
+#'   The rlog/VST transformation is computed once per `ObjDds` and reused by
+#'   [addCoVar()], [doPCA()], [doLinearFittings()] and [createSampleDendrogram()].
 #'   Attaches DESeq2 with `library(DESeq2)`. `rowVars()` is found on the search
 #'   path (attached with DESeq2's dependencies).
 #' @note `dfBaseData` must not contain all-zero rows: their CoVar is `NaN` and
@@ -356,6 +358,8 @@ setGeneric(
 #' * Gene IDs in `dfPCAgenes` pass through `data.frame()` and are therefore
 #'   modified by `make.names()` (e.g. a leading digit gains an `X`).
 #' @section Side effects:
+#'   The rlog/VST transformation is computed once per `ObjDds` and reused by
+#'   [addCoVar()], [doPCA()], [doLinearFittings()] and [createSampleDendrogram()].
 #'   Attaches limma with `library(limma)` in batch mode. Prints one progress
 #'   line per dimension. `createPCAloadingPlots()` attaches ggplot2.
 #' @note With `parameterList$batchMode = TRUE` the function stops with an
@@ -629,6 +633,8 @@ setGeneric(
 #' * In `"dependentVariation"` mode covariates with a single value in
 #'   `dfDesign` are skipped.
 #' @section Side effects:
+#'   The rlog/VST transformation is computed once per `ObjDds` and reused by
+#'   [addCoVar()], [doPCA()], [doLinearFittings()] and [createSampleDendrogram()].
 #'   Attaches gplots, RColorBrewer, lattice, genefilter, tidyr and ggplot2
 #'   with `library()`. Runs rlog/VST, which can be slow.
 #' @examples
@@ -1435,6 +1441,9 @@ setGeneric(
 #'   non-zero padj before `-log10()`. Models are combined with an outer merge
 #'   on the gene ID and missing values set to 0.
 #' @section Side effects:
+#'   The per-comparison DESeq2 fits run in parallel forked processes when
+#'   several cores are available (`options(biologicSeqTools2.cores)` or a Slurm
+#'   allocation, see [biologicSeqTools2-package]); results are identical.
 #'   Writes `<reportTableDir><A>_vs_<B>.txt` (tab-separated, with row names)
 #'   per comparison if `saveDEseq2outputForEachComparison = TRUE`. DESeq2
 #'   messages are printed.
@@ -1874,6 +1883,9 @@ setGeneric(
 #'   `-log10()`. Models are combined with an outer merge, missing values set
 #'   to 0.
 #' @section Side effects:
+#'   The per-comparison DESeq2 fits run in parallel forked processes when
+#'   several cores are available (`options(biologicSeqTools2.cores)` or a Slurm
+#'   allocation, see [biologicSeqTools2-package]); results are identical.
 #'   DESeq2 messages are printed.
 #' @note Interaction terms (`a:b`) in `model` are not split into their
 #'   variables, so column selection from `dfDesign` fails for such models.

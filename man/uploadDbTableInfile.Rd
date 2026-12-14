@@ -89,10 +89,9 @@ VARCHAR(100), \code{cellID} VARCHAR(100), \code{lg10Expr} DECIMAL(6,3) and
 }
 }
 \note{
-The \verb{DROP TABLE} and \verb{CREATE TABLE} calls omit \code{port}, and the internal
-helper's default \code{port = port} refers to itself, so these calls fail with a
-"promise already under evaluation" error; the temporary CSV is then left
-behind.
+Before 0.1.0 the \verb{DROP TABLE} call omitted \code{port}, so the internal
+helper (whose default \code{port = port} refers to itself) failed with a
+"promise already under evaluation" error. \code{port} is now passed.
 }
 \section{Side effects}{
 

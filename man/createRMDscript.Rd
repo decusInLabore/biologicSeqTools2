@@ -7,8 +7,8 @@
 createRMDscript(obj)
 }
 \arguments{
-\item{obj}{A \code{bioLOGIC} object. Currently ignored: the function reads the
-global object \code{Obio} instead.}
+\item{obj}{A \code{bioLOGIC} object. Used only when no object named \code{Obio}
+exists: the function reads \code{Obio} (house templates) if it can be found.}
 }
 \value{
 The value of \code{knitr::spin("script.txt")} with its defaults, i.e. the
@@ -26,11 +26,12 @@ each element prefixed with \verb{#<index>#  }, and renders that file with
 }
 }
 \note{
-Errors unless a global \code{bioLOGIC} object named \code{Obio} exists.
+Used to fail unless a global object named \code{Obio} existed; it now
+falls back to \code{obj}.
 }
 \section{Side effects}{
 
-Reads the global variable \code{Obio}. Writes \code{script.txt} and the
+Reads the variable \code{Obio} if it exists. Writes \code{script.txt} and the
 \code{spin()} output (e.g. \code{script.md}/\code{script.html}) to the current working
 directory. Attaches knitr with \code{library(knitr)}.
 }

@@ -40,8 +40,9 @@ createSeuratSettingsFile(
 \item{labname}{Character. Lab name; written as \code{'<labname> DB'}. Default
 \code{"labname"} is a placeholder.}
 
-\item{prim.data.db}{Character. Not used: the code reads a global variable
-\code{primDataDB} instead. Default \code{"primDataDB"}.}
+\item{prim.data.db}{Character. Used only when no variable \code{primDataDB}
+exists (the code reads \code{primDataDB} if it can be found). Default
+\code{"primDataDB"}.}
 
 \item{cat.ref.db.table}{Character. Category reference table name. Default
 is a placeholder.}
@@ -136,15 +137,16 @@ sliders span \code{floor(min)} to \code{ceiling(max)} of each matched column and
 display names drop the first 10 characters of the column name.
 }
 \note{
-Fails unless global variables \code{primDataDB} and \code{sample.colors}
-exist. Errors if no column matches \code{venn.slider.selector.strings}.
+Without variables \code{primDataDB} / \code{sample.colors} the function used to
+fail; since 0.1.0 it falls back to \code{prim.data.db} / \code{count.sample.colors}.
+Errors if no column matches \code{venn.slider.selector.strings}.
 }
 \section{Side effects}{
 
 Calls \code{setwd(webSiteDir)} without restoring it; creates directory
 \code{project_id} and writes \verb{<webSiteDir>/<project_id>/settings.php}
-(overwrites). Reads global variables \code{primDataDB} and \code{sample.colors}
-(always) and \code{database.table} (if \code{sample.order = ""}).
+(overwrites). Reads variables \code{primDataDB} and \code{sample.colors} (if they
+exist) and \code{database.table} (if \code{sample.order = ""}).
 }
 
 \examples{

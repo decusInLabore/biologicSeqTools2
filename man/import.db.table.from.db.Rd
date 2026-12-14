@@ -45,16 +45,17 @@ equals the count, printing a message after each failed attempt.
 }
 }
 \note{
-The download is repeated without limit while the row count of
-\verb{SELECT DISTINCT *} differs from \verb{COUNT(*)}, so a table that contains
-duplicate rows makes the function loop forever. The \code{tryCatch()} error
+The download is repeated while the row count of \verb{SELECT DISTINCT *}
+differs from \verb{COUNT(*)}. A table with duplicate rows can never match, so
+the function stops after 10 attempts (it looped forever before 0.1.0).
+The \code{tryCatch()} error
 handler takes no argument, so a database error surfaces as an
 "unused argument" error.
 }
 \section{Side effects}{
 
 Attaches RMySQL with \code{library(RMySQL)}. Sets \code{options(warn = -1)} during the
-download and restores it on success (not on error). Prints progress.
+download and restores it on exit. Prints progress.
 }
 
 \examples{

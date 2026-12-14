@@ -68,6 +68,9 @@ table.
 }
 \section{Side effects}{
 
+The per-comparison DESeq2 fits run in parallel forked processes when
+several cores are available (\code{options(biologicSeqTools2.cores)} or a Slurm
+allocation, see \link{biologicSeqTools2-package}); results are identical.
 Writes \verb{<reportTableDir><A>_vs_<B>.txt} (tab-separated, with row names)
 per comparison if \code{saveDEseq2outputForEachComparison = TRUE}. DESeq2
 messages are printed.

@@ -81,10 +81,9 @@ then \code{db.txt} is written with columns \code{type}, \code{dataMode}, \code{u
 }
 }
 \note{
-When \code{db.txt} does not exist yet, the \verb{CREATE USER} call passes an
-argument \code{post} that the internal helper does not accept, so the function
-stops with an "unused argument" error after the user was dropped. Only the
-path with an existing \code{db.txt} (grants only) completes.
+Until 0.1.0 the \verb{CREATE USER} call passed a misspelt argument (\code{post}
+instead of \code{port}), so the path without an existing \code{db.txt} always failed
+after the user was dropped. Fixed; the user is now created.
 }
 \section{Side effects}{
 

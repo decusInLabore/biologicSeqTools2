@@ -53,6 +53,8 @@ n_samples - 1 and reshaped to long format, then discarded.
 }
 \section{Side effects}{
 
+The rlog/VST transformation is computed once per \code{ObjDds} and reused by
+\code{\link[=addCoVar]{addCoVar()}}, \code{\link[=doPCA]{doPCA()}}, \code{\link[=doLinearFittings]{doLinearFittings()}} and \code{\link[=createSampleDendrogram]{createSampleDendrogram()}}.
 Attaches gplots, RColorBrewer, lattice, genefilter, tidyr and ggplot2
 with \code{library()}. Runs rlog/VST, which can be slow.
 }

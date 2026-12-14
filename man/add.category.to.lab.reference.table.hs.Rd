@@ -112,8 +112,8 @@ Requires the global variable \code{db.pwd} even when \code{pwd} is supplied.
 \code{INSERT} or \code{UPDATE} one row in \code{cat.ref.db.table}, \verb{ALTER TABLE}
 (keys/types) and \code{INSERT} into \code{cat.description.db.table}.
 \item Calls \code{\link[=killDbConnections]{killDbConnections()}}, closing all open MySQL connections.
-\item The upload is retried in a \code{while} loop until it succeeds; a persistent
-error loops forever.
+\item A failed upload is retried up to 10 times with a growing pause, then the
+function stops (it retried forever before 0.1.0).
 \item Reads the global variable \code{db.pwd} (first connections) and, through the
 defaults, \code{gene.vec}. Attaches RMySQL; prints a message.
 }

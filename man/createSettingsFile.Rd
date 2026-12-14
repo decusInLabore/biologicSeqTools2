@@ -76,9 +76,9 @@ placeholder; \code{""} uses all \code{lg2_avg} columns of \code{df.data}.}
 \code{norm_counts_} and collapsing \verb{__}.}
 
 \item{count.sample.colors}{Character vector of colours. The default string
-is a placeholder; \code{""} uses \code{rainbow()}. Not used for the output: the
-sample colours are taken from an object \code{sample.colors} that must exist
-outside the function.}
+is a placeholder; \code{""} uses \code{rainbow()}. Used only when no variable
+\code{sample.colors} exists: the colours are read from \code{sample.colors} (set by
+the house templates) if it can be found.}
 
 \item{ptm.colum}{Character. Not used. Default \code{"display_ptm"}.}
 
@@ -145,8 +145,8 @@ is the column name from character 11 on (i.e. without \code{contrast_N_}).
 }
 }
 \note{
-Requires a global \code{sample.colors} vector; fails with
-"object 'sample.colors' not found" otherwise. Errors if no column
+Without a variable \code{sample.colors} the function used to fail; since
+0.1.0 it falls back to \code{count.sample.colors}. Errors if no column
 matches \code{venn.slider.selector.strings}.
 }
 \section{Side effects}{
@@ -154,7 +154,7 @@ matches \code{venn.slider.selector.strings}.
 Calls \code{setwd(webSiteDir)} without restoring the working directory;
 creates directory \code{project_id} there and writes
 \verb{<webSiteDir>/<project_id>/settings.php} via \code{sink()} (overwrites).
-Reads global variables \code{sample.colors} (always), \code{Obio} (if
+Reads variables \code{sample.colors} (if it exists), \code{Obio} (if
 \code{timepointName} is set) and \code{database.table} (if \code{sample.order = ""}).
 }
 

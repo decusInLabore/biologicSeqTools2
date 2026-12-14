@@ -390,8 +390,9 @@ upload.pca.table.to.db <- function(
 #'   `db.col.parameter.list`; stops with the unmatched names otherwise.
 #' * If `new.table = TRUE`: `DROP TABLE IF EXISTS dbTableName`.
 #' * Uploads `ceiling(nrow / increment)` chunks with
-#'   `dbWriteTable(append = TRUE)`. Each chunk is retried until it succeeds;
-#'   [killDbConnections()] is called before every attempt.
+#'   `dbWriteTable(append = TRUE)`. A failing chunk is retried up to 10 times
+#'   with a growing pause (1 to 30 s), then the function stops with the last
+#'   error. [killDbConnections()] is called before every attempt.
 #' * If `new.table = TRUE`: adds UNIQUE and PRIMARY KEY on `row_names` and sets
 #'   the column type of every matched column with one `ALTER TABLE` per type.
 #'   Errors in these ALTER statements are ignored silently.
@@ -402,12 +403,11 @@ upload.pca.table.to.db <- function(
 #'   `dbTableName` if `new.table = TRUE`; appends rows; alters column types;
 #'   creates indices. Calls [killDbConnections()], which closes all RMySQL
 #'   connections of the R session. Prints progress messages. Can sleep in
-#'   30-second steps (`startOnlyWithConnectionCount1`) and retries failed chunk
-#'   uploads indefinitely.
-#' @note A failing chunk (e.g. a permanent SQL error) is retried forever. If the
-#'   first element of `db.col.parameter.list` matches no column and
-#'   `new.table = TRUE`, the function stops after the upload with
-#'   "object 'alteration.string' not found". In SQLite mode the column-type
+#'   30-second steps (`startOnlyWithConnectionCount1`) and pauses between retries
+#'   of a failed chunk.
+#' @note Before version 0.1.0 a failing chunk was retried forever, and a first
+#'   element of `db.col.parameter.list` without matching columns stopped the
+#'   function after the upload; both are fixed. In SQLite mode the column-type
 #'   statements use MySQL syntax and are skipped silently, and a `prim.data.db`
 #'   path without a directory component (e.g. `"x.db"`) creates a directory of
 #'   that name, so the connection fails.
@@ -1002,10 +1002,11 @@ upload.datatable.to.database <- function(
 #'   equals the count, printing a message after each failed attempt.
 #' @section Side effects:
 #'   Attaches RMySQL with `library(RMySQL)`. Sets `options(warn = -1)` during the
-#'   download and restores it on success (not on error). Prints progress.
-#' @note The download is repeated without limit while the row count of
-#'   `SELECT DISTINCT *` differs from `COUNT(*)`, so a table that contains
-#'   duplicate rows makes the function loop forever. The `tryCatch()` error
+#'   download and restores it on exit. Prints progress.
+#' @note The download is repeated while the row count of `SELECT DISTINCT *`
+#'   differs from `COUNT(*)`. A table with duplicate rows can never match, so
+#'   the function stops after 10 attempts (it looped forever before 0.1.0).
+#'   The `tryCatch()` error
 #'   handler takes no argument, so a database error surfaces as an
 #'   "unused argument" error.
 #' @examples
@@ -2019,10 +2020,9 @@ list.db.table.col.names <- function(dbtable = "interpro_categori",
 #'   RMySQL with `library()` (in the internal helper). Reads the global
 #'   variables `shinyDataPath`, `project_id`, `PCAdbTableName`, `expDbTable` and
 #'   `geneTb` through defaults.
-#' @note When `db.txt` does not exist yet, the `CREATE USER` call passes an
-#'   argument `post` that the internal helper does not accept, so the function
-#'   stops with an "unused argument" error after the user was dropped. Only the
-#'   path with an existing `db.txt` (grants only) completes.
+#' @note Until 0.1.0 the `CREATE USER` call passed a misspelt argument (`post`
+#'   instead of `port`), so the path without an existing `db.txt` always failed
+#'   after the user was dropped. Fixed; the user is now created.
 #' @examples
 #' \dontrun{
 #' assignDbUsersAndPrivileges(
@@ -2258,10 +2258,9 @@ assignDbUsersAndPrivileges <- function(
 #'   Writes and deletes `tempFileName` in the working directory. Drops and
 #'   recreates `dbTableName`. Attaches RMySQL with `library()` (internal
 #'   helper). Prints progress.
-#' @note The `DROP TABLE` and `CREATE TABLE` calls omit `port`, and the internal
-#'   helper's default `port = port` refers to itself, so these calls fail with a
-#'   "promise already under evaluation" error; the temporary CSV is then left
-#'   behind.
+#' @note Before 0.1.0 the `DROP TABLE` call omitted `port`, so the internal
+#'   helper (whose default `port = port` refers to itself) failed with a
+#'   "promise already under evaluation" error. `port` is now passed.
 #' @examples
 #' \dontrun{
 #' uploadDbTableInfile(

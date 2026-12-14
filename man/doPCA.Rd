@@ -70,6 +70,8 @@ only set in non-batch mode.
 }
 \section{Side effects}{
 
+The rlog/VST transformation is computed once per \code{ObjDds} and reused by
+\code{\link[=addCoVar]{addCoVar()}}, \code{\link[=doPCA]{doPCA()}}, \code{\link[=doLinearFittings]{doLinearFittings()}} and \code{\link[=createSampleDendrogram]{createSampleDendrogram()}}.
 Attaches limma with \code{library(limma)} in batch mode. Prints one progress
 line per dimension. \code{createPCAloadingPlots()} attaches ggplot2.
 }

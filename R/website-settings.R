@@ -606,9 +606,9 @@ datatable.to.website.ptm <- function(
 #'   `sample.order`. Default `""` derives them from `sample.order` by removing
 #'   `norm_counts_` and collapsing `__`.
 #' @param count.sample.colors Character vector of colours. The default string
-#'   is a placeholder; `""` uses `rainbow()`. Not used for the output: the
-#'   sample colours are taken from an object `sample.colors` that must exist
-#'   outside the function.
+#'   is a placeholder; `""` uses `rainbow()`. Used only when no variable
+#'   `sample.colors` exists: the colours are read from `sample.colors` (set by
+#'   the house templates) if it can be found.
 #' @param ptm.colum Character. Not used. Default `"display_ptm"`.
 #' @param count.table.headline Character. Not used (the value comes from
 #'   `obj@parameterList$count.table.headline`). Default
@@ -654,10 +654,10 @@ datatable.to.website.ptm <- function(
 #'   Calls `setwd(webSiteDir)` without restoring the working directory;
 #'   creates directory `project_id` there and writes
 #'   `<webSiteDir>/<project_id>/settings.php` via `sink()` (overwrites).
-#'   Reads global variables `sample.colors` (always), `Obio` (if
+#'   Reads variables `sample.colors` (if it exists), `Obio` (if
 #'   `timepointName` is set) and `database.table` (if `sample.order = ""`).
-#' @note Requires a global `sample.colors` vector; fails with
-#'   "object 'sample.colors' not found" otherwise. Errors if no column
+#' @note Without a variable `sample.colors` the function used to fail; since
+#'   0.1.0 it falls back to `count.sample.colors`. Errors if no column
 #'   matches `venn.slider.selector.strings`.
 #' @examples
 #' \dontrun{
@@ -1260,9 +1260,9 @@ samplesToExcludeFromTSdisplay <- function(
 #'   `sample.order`. Default `""` derives them from `sample.order` by removing
 #'   `norm_counts_` and collapsing `__`.
 #' @param count.sample.colors Character vector of colours. The default string
-#'   is a placeholder; `""` uses `rainbow()`. Not used for the output: the
-#'   sample colours are taken from an object `sample.colors` that must exist
-#'   outside the function.
+#'   is a placeholder; `""` uses `rainbow()`. Used only when no variable
+#'   `sample.colors` exists: the colours are read from `sample.colors` (set by
+#'   the house templates) if it can be found.
 #' @param ptm.colum Character. Not used. Default `"display_ptm"`.
 #' @param count.table.headline Character. Not used (the value comes from
 #'   `obj@parameterList$count.table.headline`). Default
@@ -1316,10 +1316,11 @@ samplesToExcludeFromTSdisplay <- function(
 #'   `rainbow()`; series order from `dataseries_order` if present. The time
 #'   point unit comes from `Obio@parameterList$timecourse.units`.
 #' @section Side effects:
-#'   No files written. Reads global variables `sample.colors` (always),
+#'   No files written. Reads variables `sample.colors` (if it exists),
 #'   `Obio` (if `timepointName` is set) and `database.table` (if
 #'   `sample.order = ""`).
-#' @note Requires a global `sample.colors` vector. Errors if no column
+#' @note Without a variable `sample.colors` the function used to fail; since
+#'   0.1.0 it falls back to `count.sample.colors`. Errors if no column
 #'   matches `venn.slider.selector.strings`.
 #' @examples
 #' \dontrun{
@@ -1746,8 +1747,9 @@ createSettingsJSON <- function(
 #'
 #' @param labname Character. Lab name; written as `'<labname> DB'`. Default
 #'   `"labname"` is a placeholder.
-#' @param prim.data.db Character. Not used: the code reads a global variable
-#'   `primDataDB` instead. Default `"primDataDB"`.
+#' @param prim.data.db Character. Used only when no variable `primDataDB`
+#'   exists (the code reads `primDataDB` if it can be found). Default
+#'   `"primDataDB"`.
 #' @param cat.ref.db.table Character. Category reference table name. Default
 #'   is a placeholder.
 #' @param rnaseqdbTableName Character. Main data table name. Default is a
@@ -1810,10 +1812,11 @@ createSettingsJSON <- function(
 #' @section Side effects:
 #'   Calls `setwd(webSiteDir)` without restoring it; creates directory
 #'   `project_id` and writes `<webSiteDir>/<project_id>/settings.php`
-#'   (overwrites). Reads global variables `primDataDB` and `sample.colors`
-#'   (always) and `database.table` (if `sample.order = ""`).
-#' @note Fails unless global variables `primDataDB` and `sample.colors`
-#'   exist. Errors if no column matches `venn.slider.selector.strings`.
+#'   (overwrites). Reads variables `primDataDB` and `sample.colors` (if they
+#'   exist) and `database.table` (if `sample.order = ""`).
+#' @note Without variables `primDataDB` / `sample.colors` the function used to
+#'   fail; since 0.1.0 it falls back to `prim.data.db` / `count.sample.colors`.
+#'   Errors if no column matches `venn.slider.selector.strings`.
 #' @examples
 #' \dontrun{
 #' createSeuratSettingsFile(
@@ -2239,8 +2242,8 @@ createSeuratSettingsFile <- function(
 #' @param plate.view.column.vec Character vector or `NA`. Plate-view columns.
 #' @param cat.seletion.table.vec Character vector of length 2: category
 #'   selection database and table. The default
-#'   `c("reference_categories_db_new", "cat_selection_default", )` contains a
-#'   trailing comma and errors when evaluated, so it must be supplied.
+#'   is `c("reference_categories_db_new", "cat_selection_default")` (until
+#'   0.1.0 it had a trailing comma and failed when evaluated).
 #' @param localhost Character. Database host written for the
 #'   `distii/dist.txt` password branch. Default `"localhost"`.
 #' @param createOutputFile Logical. If `TRUE` (default), write the download

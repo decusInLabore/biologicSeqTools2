@@ -69,6 +69,8 @@ variable named after \code{rowNameID}, so \code{rowNameID} must equal
 }
 \section{Side effects}{
 
+The rlog/VST transformation is computed once per \code{ObjDds} and reused by
+\code{\link[=addCoVar]{addCoVar()}}, \code{\link[=doPCA]{doPCA()}}, \code{\link[=doLinearFittings]{doLinearFittings()}} and \code{\link[=createSampleDendrogram]{createSampleDendrogram()}}.
 Attaches DESeq2 with \code{library(DESeq2)}. \code{rowVars()} is found on the search
 path (attached with DESeq2's dependencies).
 }

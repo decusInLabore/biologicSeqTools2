@@ -177,8 +177,8 @@ the 2D-plot columns, or \code{NA} (default) to use all \code{contrast} columns (
 
 \item{cat.seletion.table.vec}{Character vector of length 2: category
 selection database and table. The default
-\code{c("reference_categories_db_new", "cat_selection_default", )} contains a
-trailing comma and errors when evaluated, so it must be supplied.}
+is \code{c("reference_categories_db_new", "cat_selection_default")} (until
+0.1.0 it had a trailing comma and failed when evaluated).}
 
 \item{localhost}{Character. Database host written for the
 \code{distii/dist.txt} password branch. Default \code{"localhost"}.}

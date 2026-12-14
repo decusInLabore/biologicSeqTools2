@@ -118,8 +118,9 @@ directory.
 \code{db.col.parameter.list}; stops with the unmatched names otherwise.
 \item If \code{new.table = TRUE}: \verb{DROP TABLE IF EXISTS dbTableName}.
 \item Uploads \code{ceiling(nrow / increment)} chunks with
-\code{dbWriteTable(append = TRUE)}. Each chunk is retried until it succeeds;
-\code{\link[=killDbConnections]{killDbConnections()}} is called before every attempt.
+\code{dbWriteTable(append = TRUE)}. A failing chunk is retried up to 10 times
+with a growing pause (1 to 30 s), then the function stops with the last
+error. \code{\link[=killDbConnections]{killDbConnections()}} is called before every attempt.
 \item If \code{new.table = TRUE}: adds UNIQUE and PRIMARY KEY on \code{row_names} and sets
 the column type of every matched column with one \verb{ALTER TABLE} per type.
 Errors in these ALTER statements are ignored silently.
@@ -128,10 +129,9 @@ appended to the index name until it is unique in the database.
 }
 }
 \note{
-A failing chunk (e.g. a permanent SQL error) is retried forever. If the
-first element of \code{db.col.parameter.list} matches no column and
-\code{new.table = TRUE}, the function stops after the upload with
-"object 'alteration.string' not found". In SQLite mode the column-type
+Before version 0.1.0 a failing chunk was retried forever, and a first
+element of \code{db.col.parameter.list} without matching columns stopped the
+function after the upload; both are fixed. In SQLite mode the column-type
 statements use MySQL syntax and are skipped silently, and a \code{prim.data.db}
 path without a directory component (e.g. \code{"x.db"}) creates a directory of
 that name, so the connection fails.
@@ -142,8 +142,8 @@ Creates a MySQL database or SQLite directory/file; drops and recreates
 \code{dbTableName} if \code{new.table = TRUE}; appends rows; alters column types;
 creates indices. Calls \code{\link[=killDbConnections]{killDbConnections()}}, which closes all RMySQL
 connections of the R session. Prints progress messages. Can sleep in
-30-second steps (\code{startOnlyWithConnectionCount1}) and retries failed chunk
-uploads indefinitely.
+30-second steps (\code{startOnlyWithConnectionCount1}) and pauses between retries
+of a failed chunk.
 }
 
 \examples{

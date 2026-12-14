@@ -2512,11 +2512,11 @@ createbulkRNASeqAnalysisBashScripts <- function(
 #' * GEO path: `geo/series/<first 5 chars of GSE>nnn/<GSE>/matrix/`.
 #' @section Side effects:
 #'   Writes `<sra.id.vector>.sra.download.instructions.sh` to the current
-#'   working directory via `sink()` (not protected by `on.exit()`). Reads the
-#'   global variable `project.code`. Prints two lines with a `tr -d '\r'` hint.
-#' @note Requires a global variable `project.code`; without it the function
-#'   errors after `sink()` has been opened, leaving console output diverted to
-#'   the script file until `sink()` is called. The NCBI `sra-instant` FTP
+#'   working directory via `sink()`. Reads the global variable `project.code`.
+#'   Prints two lines with a `tr -d '\r'` hint.
+#' @note Requires a global variable `project.code`. Without it the function
+#'   stops; since 0.1.0 the open `sink()` is closed on exit, so console output
+#'   is no longer diverted to the script file. The NCBI `sra-instant` FTP
 #'   layout used here may no longer be available.
 #' @examples
 #' \dontrun{
@@ -2910,18 +2910,19 @@ createSRRdownloadScript <- function(
 #' each element prefixed with `#<index>#  `, and renders that file with
 #' `knitr::spin()`. Documentation helper of the "scripts" stage.
 #'
-#' @param obj A `bioLOGIC` object. Currently ignored: the function reads the
-#'   global object `Obio` instead.
+#' @param obj A `bioLOGIC` object. Used only when no object named `Obio`
+#'   exists: the function reads `Obio` (house templates) if it can be found.
 #' @return The value of `knitr::spin("script.txt")` with its defaults, i.e. the
 #'   path of the rendered output document.
 #' @details
 #' * Because every element is prefixed with `#<index>#`, every line of
 #'   `script.txt` is an R comment, so `spin()` evaluates no shell code.
 #' @section Side effects:
-#'   Reads the global variable `Obio`. Writes `script.txt` and the
+#'   Reads the variable `Obio` if it exists. Writes `script.txt` and the
 #'   `spin()` output (e.g. `script.md`/`script.html`) to the current working
 #'   directory. Attaches knitr with `library(knitr)`.
-#' @note Errors unless a global `bioLOGIC` object named `Obio` exists.
+#' @note Used to fail unless a global object named `Obio` existed; it now
+#'   falls back to `obj`.
 #' @examples
 #' \dontrun{
 #' Obio <- createbulkRNASeqAnalysisBashScripts(obj = Obio)
