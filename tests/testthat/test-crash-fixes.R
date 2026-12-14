@@ -34,3 +34,20 @@ test_that("createRMDscript falls back to obj without a global Obio", {
     expect_error(suppressWarnings(suppressMessages(createRMDscript(obj))), NA)
     expect_true(file.exists("script.txt"))
 })
+
+test_that("add2labCatSelectionDBtable counts overlaps like the original row loop", {
+    df.ref <- data.frame(cat_name = paste0("c", 1:6), cat_id = paste0("t__", 1:6), cat_item_size = c(3, 2, 0, 4, 1, 2),
+                         comments_1 = "", hgnc_symbol = c("A;B;C", "D(1.5);E", "", NA, "a;b", "A;A;B"),
+                         mgi_symbol = "", stringsAsFactors = FALSE)
+    genes <- c("A", "B", "B", "E", "a", NA, "")
+    ## reference: the loop of the original implementation
+    ref_count <- vapply(seq_len(nrow(df.ref)), function(i) {
+        g <- unlist(strsplit(df.ref[i, "hgnc_symbol"], ";"))
+        g <- sapply(g, function(x) unlist(strsplit(x, "\\("))[1])
+        g <- as.vector(na.omit(g)); g <- g[g != ""]
+        a <- sum(genes %in% g); b <- sum(toupper(genes) %in% g); as.numeric(if (a >= b) a else b)
+    }, numeric(1))
+    res <- add2labCatSelectionDBtable(df.ref = df.ref, cat_group_name = "grp",
+                                      reference.gene.vector = genes, ref.gene.vec.id = "hgnc_symbol")
+    expect_identical(res$cat_count, ref_count)
+})

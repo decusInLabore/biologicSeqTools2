@@ -994,6 +994,12 @@ add2labCatSelectionDBtable <- function(
         relTab <- table(as.character(relevant.genes))
         relTabUp <- table(as.character(toupper(relevant.genes)))
         countIn <- function(tab, g) {
+            ## g is list() when a category has no genes (sapply over nothing); the
+            ## original %in% then counted 0
+            g <- unlist(g)
+            if (length(g) == 0) {
+                return(0L)
+            }
             hits <- tab[intersect(unique(g), names(tab))]
             sum(as.integer(hits))
         }
