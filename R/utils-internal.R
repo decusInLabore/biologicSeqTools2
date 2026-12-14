@@ -28,8 +28,9 @@
     type <- match.arg(type)
     key <- paste0("transform_", type)
     ## The environment of the design formula is ignored in the comparison: a
-    ## blind rlog/VST replaces the design by ~1, so it cannot affect the result,
-    ## but it differs after an object was saved and loaded again.
+    ## blind rlog/VST replaces the design by ~1, so it cannot affect the result.
+    ## (A reloaded object still differs, e.g. in its dispersion-function closure,
+    ## and is transformed again; reuse applies within one R session.)
     cmp <- .bstDdsKey(dds)
     hit <- .bstCache[[key]]
     if (!is.null(hit) && identical(hit$cmp, cmp)) {

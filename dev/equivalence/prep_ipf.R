@@ -1,0 +1,18 @@
+.libPaths(c("<WORKSPACE>/bst_work/rlib_main", .libPaths()))
+suppressPackageStartupMessages({library(Seurat); library(biologicSeqTools2)})
+P <- "/nemo/stp/babs/working/boeings/Projects/yunemvam/brintha.selvarajah/578_scRNAseq_IPF_integration_GSE136831_GSE136831_GSE128033"
+load(file.path(P, "data/biologic_active_object/IPF.bioLOGIC.Robj"))
+cat("dataTableList:", paste(names(Obio@dataTableList), collapse=", "), "\n")
+for (n in names(Obio@dataTableList)) { x <- Obio@dataTableList[[n]]; cat("  ", n, class(x)[1], paste(dim(x), collapse="x"), "\n") }
+pl <- Obio@parameterList; cat("parameterList keys:", length(pl), "\n")
+for (k in c("project_id","species","release","geneIDcolumn","folder","localWorkDir","scIntegrationMethod","clusterNameOrder","lab.categories.table","ref.cat.db","path2GeneIDtable","experiment.type","rnaseqdbTableName","PCAdbTableName")) cat("  ", k, "=", paste(head(pl[[k]], 5), collapse=" | "), "\n")
+cat("dbDetailList:", paste(names(Obio@dbDetailList), collapse=", "), "\n")
+cat("referenceTableList:", paste(names(Obio@referenceTableList), collapse=", "), "\n")
+cat("databaseTable:", paste(dim(Obio@databaseTable), collapse="x"), "\n")
+saveRDS(Obio, "<WORKSPACE>/bst_work/fixtures/ipf_obio.rds")
+t0 <- Sys.time(); load(file.path(P, "workdir/IPF.Seurat.Robj")); cat("Seurat loaded in", format(Sys.time()-t0), "\n")
+print(OsC); cat("assays:", Assays(OsC), " reductions:", Reductions(OsC), "\n"); cat("meta:", paste(head(names(OsC@meta.data), 40), collapse=", "), "\n")
+set.seed(42); cells <- sample(colnames(OsC), 3000)
+sub <- subset(OsC, cells = cells)
+sub <- DietSeurat(sub, assays = "RNA", layers = c("counts", "data"), dimreducs = intersect(c("umap","pca","tsne"), Reductions(sub)))
+saveRDS(sub, "<WORKSPACE>/bst_work/fixtures/ipf_osc_sub3000.rds"); print(sub); cat("done\n")

@@ -254,7 +254,14 @@ these generators are those of the Crick HPC; check them before use.
 * `datatable.to.website.ptm()` and `upload.datatable.to.database()` no longer
   copy the whole table row by row or chunk by chunk.
 
-PERFORMANCE_TABLE_PLACEHOLDER
+| RN19010 (16 samples, 78,348 genes), package time | original | new |
+|---|---|---|
+| Part B analysis | 1419 s | 346 s |
+| `datatable.to.website.ptm()` | 576 s | 25 s |
+| `DGEanalysis()` (4 comparisons) | 338 s | 124 s |
+| `doPCA()` + 2 x `doLinearFittings()` | 188 s | 6 s |
+
+Measured on the Crick HPC with 8 cores; outputs verified identical (see `dev/REVIEW_2026-12.md`).
 
 # 11 Variables read from the calling environment
 

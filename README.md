@@ -62,14 +62,21 @@ db.pwd <- readLines("~/secure/db_password.txt", n = 1)
 
 ## Performance
 
-On the RN19010 project (16 samples, 78,348 genes) Part B runs about three times
+On the RN19010 project (16 samples, 78,348 genes) Part B runs three to four times
 faster than before with identical results: the rlog/VST transformation is
 computed once instead of five times, the per-comparison DESeq2 fits run in
 parallel, and the heatmap preprocessing no longer loops over rows. Parallel
 fits use `options(biologicSeqTools2.cores = n)` or, inside a Slurm job,
 `SLURM_CPUS_PER_TASK`; otherwise (and on Windows) they run serially.
 
-PERFORMANCE_TABLE_PLACEHOLDER
+| RN19010 (16 samples, 78,348 genes), package time | original | new |
+|---|---|---|
+| Part B analysis | 1419 s | 346 s |
+| `datatable.to.website.ptm()` | 576 s | 25 s |
+| `DGEanalysis()` (4 comparisons) | 338 s | 124 s |
+| `doPCA()` + 2 x `doLinearFittings()` | 188 s | 6 s |
+
+Measured on the Crick HPC with 8 cores; outputs verified identical (see `dev/REVIEW_2026-12.md`).
 
 ## Development
 
